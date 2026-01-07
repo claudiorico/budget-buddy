@@ -165,8 +165,6 @@ export default function Expenses({ user }) {
   };
 
   const handleDelete = async (expenseId) => {
-    if (!window.confirm("Tem certeza que deseja excluir este gasto?")) return;
-
     try {
       const response = await fetch(`${API}/expenses/${expenseId}`, {
         method: "DELETE",
@@ -175,13 +173,20 @@ export default function Expenses({ user }) {
 
       if (response.ok) {
         toast.success("Gasto excluído com sucesso!");
-        fetchData();
+        setExpenses(expenses.filter(e => e.expense_id !== expenseId));
+        setIsDeleteDialogOpen(false);
+        setExpenseToDelete(null);
       } else {
         toast.error("Erro ao excluir gasto");
       }
     } catch (error) {
       toast.error("Erro ao excluir gasto");
     }
+  };
+
+  const openDeleteDialog = (expense) => {
+    setExpenseToDelete(expense);
+    setIsDeleteDialogOpen(true);
   };
 
   const handleImport = async (e) => {
