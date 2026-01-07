@@ -237,9 +237,9 @@ export default function Expenses({ user }) {
 
   const clearFilters = () => {
     setSearchTerm("");
-    setFilterMonth("");
+    setFilterMonth("all");
     setFilterYear(new Date().getFullYear().toString());
-    setFilterCategory("");
+    setFilterCategory("all");
   };
 
   return (
@@ -310,9 +310,9 @@ export default function Expenses({ user }) {
                   <div className="space-y-2">
                     <Label htmlFor="category">Categoria</Label>
                     <Select
-                      value={formData.category_id}
+                      value={formData.category_id || "none"}
                       onValueChange={(value) =>
-                        setFormData({ ...formData, category_id: value })
+                        setFormData({ ...formData, category_id: value === "none" ? "" : value })
                       }
                     >
                       <SelectTrigger data-testid="expense-category-select">
