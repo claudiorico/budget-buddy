@@ -100,6 +100,28 @@ class BudgetBuddyAPITester:
           expires_at: new Date(Date.now() + 7*24*60*60*1000),
           created_at: new Date()
         }});
+        
+        // Create default categories for test user
+        var defaultCategories = [
+          {{"name": "Mercado", "color": "#22C55E", "icon": "shopping-cart"}},
+          {{"name": "Compras", "color": "#6366F1", "icon": "shopping-bag"}},
+          {{"name": "Presente", "color": "#EC4899", "icon": "gift"}},
+          {{"name": "Gasolina", "color": "#F59E0B", "icon": "fuel"}},
+          {{"name": "Casa", "color": "#8B5CF6", "icon": "home"}},
+          {{"name": "Outros", "color": "#64748B", "icon": "tag"}}
+        ];
+        
+        defaultCategories.forEach(function(cat) {{
+          db.categories.insertOne({{
+            category_id: 'cat_' + Math.random().toString(36).substr(2, 12),
+            user_id: '{self.user_id}',
+            name: cat.name,
+            color: cat.color,
+            icon: cat.icon,
+            is_default: true,
+            created_at: new Date()
+          }});
+        }});
         """
         
         try:
