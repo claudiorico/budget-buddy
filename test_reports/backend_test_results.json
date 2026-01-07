@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-01-07T01:09:40.323982",
-  "total_tests": 13,
-  "passed_tests": 13,
+  "timestamp": "2026-01-07T01:10:46.686389",
+  "total_tests": 17,
+  "passed_tests": 17,
   "success_rate": 100.0,
   "test_results": [
     {
@@ -11,6 +11,16 @@
     },
     {
       "test": "Get categories",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create category",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete category",
       "success": true,
       "details": "Status: 200"
     },
@@ -41,6 +51,16 @@
     },
     {
       "test": "Get categories for goal",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create goal",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete goal",
       "success": true,
       "details": "Status: 200"
     },
