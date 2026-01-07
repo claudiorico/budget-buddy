@@ -353,6 +353,60 @@ export default function Dashboard({ user }) {
           </CardContent>
         </Card>
       )}
+
+      {/* Recurring Expenses Detection */}
+      {recurringExpenses.length > 0 && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div className="flex items-center gap-2">
+              <RefreshCw className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg">Gastos Recorrentes Detectados</CardTitle>
+            </div>
+            <Badge variant="secondary">{recurringExpenses.length} padrões</Badge>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground mb-4">
+              Identificamos estes gastos que aparecem regularmente. Podem ser assinaturas ou despesas fixas.
+            </p>
+            <div className="space-y-4" data-testid="recurring-expenses">
+              {recurringExpenses.slice(0, 8).map((expense, index) => (
+                <div
+                  key={index}
+                  className="flex items-center justify-between p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div
+                      className="w-2 h-2 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: expense.category_color }}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">{expense.description}</p>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{expense.category_name}</span>
+                        <span>•</span>
+                        <span>{expense.occurrences}x</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0 ml-4">
+                    <Badge variant="outline" className="mb-1">
+                      {expense.frequency}
+                    </Badge>
+                    <p className="font-mono font-medium text-sm">
+                      ~{formatCurrency(expense.avg_value_brl)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {recurringExpenses.length > 8 && (
+              <p className="text-sm text-muted-foreground text-center mt-4">
+                +{recurringExpenses.length - 8} mais padrões detectados
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
