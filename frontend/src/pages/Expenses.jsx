@@ -22,9 +22,9 @@ export default function Expenses({ user }) {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [filterMonth, setFilterMonth] = useState("");
+  const [filterMonth, setFilterMonth] = useState("all");
   const [filterYear, setFilterYear] = useState(new Date().getFullYear().toString());
-  const [filterCategory, setFilterCategory] = useState("");
+  const [filterCategory, setFilterCategory] = useState("all");
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split("T")[0],
