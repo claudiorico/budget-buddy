@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Button } from "../components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Progress } from "../components/ui/progress";
+import { Badge } from "../components/ui/badge";
 import { toast } from "sonner";
-import { CreditCard, TrendingUp, Calendar, AlertTriangle, Bell, X } from "lucide-react";
+import { CreditCard, TrendingUp, Calendar, AlertTriangle, Bell, X, RefreshCw, CalendarClock } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from "recharts";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -16,6 +17,7 @@ export default function Dashboard({ user }) {
   const [categoryChart, setCategoryChart] = useState([]);
   const [goalsProgress, setGoalsProgress] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [recurringExpenses, setRecurringExpenses] = useState([]);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
   const [loading, setLoading] = useState(true);
 
@@ -29,12 +31,13 @@ export default function Dashboard({ user }) {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      const [summaryRes, monthlyRes, categoryRes, goalsRes, alertsRes] = await Promise.all([
+      const [summaryRes, monthlyRes, categoryRes, goalsRes, alertsRes, recurringRes] = await Promise.all([
         fetch(`${API}/dashboard/summary`, { credentials: "include" }),
         fetch(`${API}/dashboard/monthly-chart?year=${selectedYear}`, { credentials: "include" }),
         fetch(`${API}/dashboard/category-chart?year=${selectedYear}`, { credentials: "include" }),
         fetch(`${API}/dashboard/goals-progress`, { credentials: "include" }),
         fetch(`${API}/alerts`, { credentials: "include" }),
+        fetch(`${API}/dashboard/recurring`, { credentials: "include" }),
       ]);
 
       if (summaryRes.ok) setSummary(await summaryRes.json());
@@ -42,6 +45,7 @@ export default function Dashboard({ user }) {
       if (categoryRes.ok) setCategoryChart(await categoryRes.json());
       if (goalsRes.ok) setGoalsProgress(await goalsRes.json());
       if (alertsRes.ok) setAlerts(await alertsRes.json());
+      if (recurringRes.ok) setRecurringExpenses(await recurringRes.json());
     } catch (error) {
       toast.error("Erro ao carregar dados do dashboard");
     } finally {
