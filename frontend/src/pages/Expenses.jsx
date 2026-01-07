@@ -565,15 +565,16 @@ export default function Expenses({ user }) {
               <div className="space-y-2">
                 <Label htmlFor="edit-category">Categoria</Label>
                 <Select
-                  value={formData.category_id}
+                  value={formData.category_id || "none"}
                   onValueChange={(value) =>
-                    setFormData({ ...formData, category_id: value })
+                    setFormData({ ...formData, category_id: value === "none" ? "" : value })
                   }
                 >
                   <SelectTrigger data-testid="edit-expense-category-select">
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="none">Sem categoria</SelectItem>
                     {categories.map((cat) => (
                       <SelectItem key={cat.category_id} value={cat.category_id}>
                         <div className="flex items-center gap-2">
