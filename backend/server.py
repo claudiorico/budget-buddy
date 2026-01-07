@@ -802,10 +802,18 @@ async def root():
 # Include the router in the main app
 app.include_router(api_router)
 
+cors_origins = os.environ.get('CORS_ORIGINS', '*').split(',')
+# When credentials are included, cannot use wildcard origin
+if cors_origins == ['*']:
+    cors_origins = [
+        "http://localhost:3000",
+        "https://budget-buddy-3944.preview.emergentagent.com"
+    ]
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
