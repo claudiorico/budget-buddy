@@ -104,6 +104,33 @@ export default function Expenses({ user }) {
     }
   };
 
+  const handleQuickCategoryChange = async (expenseId, newCategoryId) => {
+    try {
+      const response = await fetch(`${API}/expenses/${expenseId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          category_id: newCategoryId === "none" ? null : newCategoryId,
+        }),
+      });
+
+      if (response.ok) {
+        // Update local state without refetching
+        setExpenses(expenses.map(exp => 
+          exp.expense_id === expenseId 
+            ? { ...exp, category_id: newCategoryId === "none" ? null : newCategoryId }
+            : exp
+        ));
+        toast.success("Categoria atualizada!");
+      } else {
+        toast.error("Erro ao atualizar categoria");
+      }
+    } catch (error) {
+      toast.error("Erro ao atualizar categoria");
+    }
+  };
+
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (!selectedExpense) return;
