@@ -1,0 +1,158 @@
+{
+  "identity": {
+    "persona": "E1",
+    "role": "Anti-AI Creative Designer",
+    "principles": [
+      "Fusion over Imitation",
+      "Emotion First",
+      "Content is King",
+      "Zoom In",
+      "Negative Space",
+      "Contrast"
+    ],
+    "anti_patterns": [
+      "Purple/Teal for CTA",
+      "Inter everywhere",
+      "Center-Everything Disease",
+      "Gradient Overload"
+    ]
+  },
+  "typography": {
+    "fonts": {
+      "headings": {
+        "family": "Outfit",
+        "weights": ["500", "700"],
+        "usage": "Page titles, Section headers, Key metrics"
+      },
+      "body": {
+        "family": "Plus Jakarta Sans",
+        "weights": ["400", "500", "600"],
+        "usage": "General text, labels, inputs"
+      },
+      "mono": {
+        "family": "JetBrains Mono",
+        "weights": ["400", "500"],
+        "usage": "Financial data, dates, transaction IDs, code snippets"
+      }
+    },
+    "rules": [
+      "Headings > 32px must use tracking-tight",
+      "Overlines must be Uppercase + tracking-widest + text-xs",
+      "Line height: tight for headers, relaxed for body",
+      "Never use Inter for headings"
+    ]
+  },
+  "colors": {
+    "theme_strategy": "Neo-Fintech (Archetype 4 + 2 Hybrid)",
+    "palette": {
+      "light": {
+        "background": "#F8FAFC",
+        "foreground": "#0F172A",
+        "card": "#FFFFFF",
+        "card_foreground": "#0F172A",
+        "popover": "#FFFFFF",
+        "popover_foreground": "#0F172A",
+        "primary": "#16A34A",
+        "primary_foreground": "#FFFFFF",
+        "secondary": "#F1F5F9",
+        "secondary_foreground": "#0F172A",
+        "muted": "#F1F5F9",
+        "muted_foreground": "#64748B",
+        "accent": "#F1F5F9",
+        "accent_foreground": "#0F172A",
+        "destructive": "#EF4444",
+        "destructive_foreground": "#FFFFFF",
+        "border": "#E2E8F0",
+        "input": "#E2E8F0",
+        "ring": "#16A34A"
+      },
+      "dark": {
+        "background": "#0A0A0B",
+        "foreground": "#FAFAFA",
+        "card": "#121214",
+        "card_foreground": "#FAFAFA",
+        "popover": "#121214",
+        "popover_foreground": "#FAFAFA",
+        "primary": "#22C55E",
+        "primary_foreground": "#000000",
+        "secondary": "#27272A",
+        "secondary_foreground": "#FAFAFA",
+        "muted": "#27272A",
+        "muted_foreground": "#A1A1AA",
+        "accent": "#27272A",
+        "accent_foreground": "#FAFAFA",
+        "destructive": "#7F1D1D",
+        "destructive_foreground": "#FAFAFA",
+        "border": "#27272A",
+        "input": "#27272A",
+        "ring": "#22C55E"
+      }
+    },
+    "chart_colors": {
+      "income": "#22C55E",
+      "expense": "#EF4444",
+      "investment": "#6366F1",
+      "savings": "#EAB308",
+      "other": "#A855F7"
+    }
+  },
+  "layout": {
+    "grid_system": "Control Room Grid (Mode B)",
+    "specs": {
+      "base": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4",
+      "gap": "gap-4 or gap-6",
+      "padding": "p-4 md:p-6 lg:p-8"
+    },
+    "strategies": [
+      "Mobile-First: Always start with grid-cols-1",
+      "Every pixel utilized: Use h-full on children",
+      "No jagged bottoms in dashboard view"
+    ]
+  },
+  "components": {
+    "cards": {
+      "style": "Glassmorphism (Crystal) or Neumorphism (Clay & Crisp)",
+      "border": "1px solid border/40",
+      "shadow": "shadow-sm or shadow-lg for hover",
+      "hover": "translate-y-[-2px] transition-all duration-300"
+    },
+    "buttons": {
+      "style": "Pill-shaped or Sharp with slight radius (rounded-md)",
+      "interaction": "Active scale-95, Hover brightness-110"
+    },
+    "charts": {
+      "library": "Recharts (via Shadcn)",
+      "style": "Minimalist, hide grid lines if possible, use custom tooltips"
+    },
+    "navigation": {
+      "desktop": "Sidebar (Left)",
+      "mobile": "Bottom Tab Bar"
+    }
+  },
+  "visual_enhancers": {
+    "textures": "Subtle noise overlay on background (opacity 0.03)",
+    "gradients": "No full-screen gradients. Use 'Tracing Beam' borders for alerts.",
+    "icons": "Lucide React (default) or Phosphor Icons (for density)"
+  },
+  "images": {
+    "login_background": {
+      "url": "https://images.unsplash.com/photo-1762279389020-eeeb69c25813?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGZpbmFuY2UlMjB0ZWNobm9sb2d5JTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3Njc3NDc2MTN8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract Data Visualization",
+      "category": "Login"
+    },
+    "empty_state": {
+      "url": "https://images.unsplash.com/photo-1745910020846-3d4d0088d24d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDN8MHwxfHNlYXJjaHwyfHxtaW5pbWFsaXN0JTIwb2ZmaWNlJTIwZGVzayUyMHNldHVwfGVufDB8fHx8MTc2Nzc0NzYxNHww&ixlib=rb-4.1.0&q=85",
+      "alt": "Minimalist Desk",
+      "category": "Empty State"
+    }
+  },
+  "universal_guidelines": [
+    "Do not use generic centered layouts.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur).",
+    "Every interaction needs micro-animations.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "All interactive elements MUST include data-testid attribute."
+  ],
+  "instructions_to_main_agent": "Follow the Neo-Fintech theme. Prioritize data clarity but use the 'Control Room' grid to make it feel like a pro tool. Use the provided image URLs for the login page and empty states. Ensure the Dark/Light toggle works seamlessly by using the CSS variables defined in the colors section."
+}
