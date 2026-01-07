@@ -444,7 +444,7 @@ export default function Expenses({ user }) {
                 ))}
               </SelectContent>
             </Select>
-            {(searchTerm || filterMonth || filterCategory) && (
+            {(searchTerm || filterMonth !== "all" || filterCategory !== "all") && (
               <Button variant="ghost" size="icon" onClick={clearFilters}>
                 <X className="h-4 w-4" />
               </Button>
