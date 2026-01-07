@@ -291,7 +291,7 @@ async def create_category(data: CategoryCreate, user: User = Depends(get_current
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.categories.insert_one(cat_doc)
-    del cat_doc["_id"] if "_id" in cat_doc else None
+    cat_doc.pop("_id", None)
     return cat_doc
 
 @api_router.delete("/categories/{category_id}")
