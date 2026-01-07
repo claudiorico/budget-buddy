@@ -516,17 +516,45 @@ export default function Expenses({ user }) {
                       {expense.description}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="w-2 h-2 rounded-full"
-                          style={{
-                            backgroundColor: getCategoryColor(expense.category_id),
-                          }}
-                        />
-                        <span className="text-sm">
-                          {getCategoryName(expense.category_id)}
-                        </span>
-                      </div>
+                      <Select
+                        value={expense.category_id || "none"}
+                        onValueChange={(value) => handleQuickCategoryChange(expense.expense_id, value)}
+                      >
+                        <SelectTrigger className="w-[160px] h-8 text-xs" data-testid={`category-select-${expense.expense_id}`}>
+                          <SelectValue>
+                            <div className="flex items-center gap-2">
+                              <div
+                                className="w-2 h-2 rounded-full flex-shrink-0"
+                                style={{
+                                  backgroundColor: getCategoryColor(expense.category_id),
+                                }}
+                              />
+                              <span className="truncate">
+                                {getCategoryName(expense.category_id)}
+                              </span>
+                            </div>
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">
+                            <div className="flex items-center gap-2">
+                              <div className="w-2 h-2 rounded-full bg-gray-400" />
+                              Sem categoria
+                            </div>
+                          </SelectItem>
+                          {categories.map((cat) => (
+                            <SelectItem key={cat.category_id} value={cat.category_id}>
+                              <div className="flex items-center gap-2">
+                                <div
+                                  className="w-2 h-2 rounded-full"
+                                  style={{ backgroundColor: cat.color }}
+                                />
+                                {cat.name}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </TableCell>
                     <TableCell className="text-right font-mono">
                       ${expense.value_usd.toFixed(2)}
