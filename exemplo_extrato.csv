@@ -1,11 +1,85 @@
-data,descrição,valor dolar,valor real
-2025-01-05,Netflix,15.99,79.95
-2025-01-08,Supermercado Extra,45.00,225.00
-2025-01-10,Posto Shell,30.00,150.00
-2025-01-12,Amazon Prime,14.99,74.95
-2025-01-15,iFood Restaurante,12.50,62.50
-2025-01-18,Farmácia Drogasil,8.00,40.00
-2025-01-20,Spotify,11.99,59.95
-2025-01-22,Uber,6.50,32.50
-2025-01-25,Mercado Livre,89.99,449.95
-2025-01-28,Presente Aniversário,25.00,125.00
+Data;Descricao;ValorDolar;ValorReal
+24/12/2025;Anuidade Diferenciad(04/12);0;0
+22/12/2025;Mp *Lyncy;0;115
+22/12/2025;Silvia Regina Alves;0;25
+22/12/2025;Supermercado Vicali Pa;0;156,84
+22/12/2025;Agv Estacionamentos Lt;0;30
+22/12/2025;Janu Beach Bar;0;283,5
+22/12/2025;5 Avenida;0;66,98
+22/12/2025;Mae Do Cafe 2;0;57,22
+21/12/2025;Rubiancristina;0;112,2
+20/12/2025;Sorveteria Ice Paraty;0;23,62
+20/12/2025;Sorveteria Ice Paraty;0;7
+20/12/2025;Sorveteria Ice Paraty;0;24,82
+20/12/2025;Mp *Thaismodaprai;0;40
+20/12/2025;Supermercado Vicali Pa;0;213,19
+19/12/2025;Posto Arco Iris Driv;0;13,9
+19/12/2025;Arco Iris Roseira;0;116,22
+19/12/2025;Rosadesaron;0;120,74
+18/12/2025;Seguro Cartao Mu- Dez/25;0;11,46
+17/12/2025;Ifd*Sendas Distribuido;0;281,46
+15/12/2025;Bellevie Bistro;0;29
+14/12/2025;Mercadinhospltda;0;18,3
+14/12/2025;Pirueta Comercial Ltda;0;158,05
+13/12/2025;Imperatrizcarnes;0;116,23
+13/12/2025;Panificadora Parque Co;0;7,46
+07/12/2025;Bras Frutas;0;8
+07/12/2025;Bras Frutas;0;12
+07/12/2025;Irmaos Carioca;0;5
+07/12/2025;Nanico;0;5
+07/12/2025;Mercado Extra-0271;0;86,1
+07/12/2025;Rafa Frutas;0;6
+07/12/2025;Barraca Do Joaozinho;0;12
+07/12/2025;Toneca Tomates E Legum;0;3
+07/12/2025;Barraca Do Filipe;0;10
+07/12/2025;Ht Carnes;0;152,2
+07/12/2025;Russo Com Bananas;0;10
+07/12/2025;Cassiamaria;0;10
+07/12/2025;Emporio Casa Carolina;0;29,97
+06/12/2025;Parebem;0;18
+06/12/2025;Via Uniao Osasco;0;99,99
+06/12/2025;Jim Com* 24886378 Luc;0;10
+06/12/2025;Mp *Baiaodolampia;0;38
+06/12/2025;Mercadinhospltda;0;27,04
+05/12/2025;Bellevie Bistro;0;20
+01/12/2025;Deb Autom De Fatura Em C/;0;-5.447,63
+01/12/2025;Bellevie Bistro;0;22
+01/12/2025;Drogasil4050;0;15,99
+30/11/2025;Brunocavalcante;0;54,88
+30/11/2025;I B Cafe Ltda;0;35
+30/11/2025;I B Cafe Ltda;0;13
+29/11/2025;Anne Paes E Doces Ltda;0;25,31
+25/11/2025;Seara Alimentos Ltda;0;63,4
+23/11/2025;Claubert Kumiyoshi;0;24
+23/11/2025;Carloseugenio;0;20
+23/11/2025;Cassiamaria;0;10
+23/11/2025;Barraca Do Filipe;0;6
+23/11/2025;Panificadora Parque Co;0;37,66
+23/11/2025;Leonardo;0;8
+23/11/2025;Coracaoverde;0;17,9
+23/11/2025;Carlos Kooiti;0;6
+23/11/2025;Dujivan;0;34,5
+26/07/2025;Ls Sp Uniao De Osasc(05/12);0;40,75
+01/01/2001;Subtotal;0;3.024,88
+18/12/2025;Shopee *Livrarialeitur;0;56,92
+18/12/2025;Mercadolivre*Mercadol;0;123
+13/12/2025;Shopee *Baristacasa;0;83,77
+11/12/2025;Shein *Thiago Sena Si;0;50,71
+10/12/2025;Mercadolivre*Mercadol;0;101,97
+04/12/2025;Amazonmktplc*Coutinhov;0;89,98
+01/12/2025;Google One;0;9,99
+30/11/2025;Latam Air (01/07);0;290,7
+30/11/2025;Latam Air (01/07);0;547,35
+30/11/2025;Ifd*Ifood Club;0;12,9
+29/11/2025;Gnt*Temu;0;21,7
+28/11/2025;Google Youtubepremium;0;53,9
+27/11/2025;Mercadolivre*Mercadol;0;54,2
+26/11/2025;Mercado*Mercadolivre(01/02);0;87,75
+26/11/2025;Ifd*Sushi Avenida Dr;0;46,89
+26/11/2025;Nescafe Dolce Gusto;0;65,6
+28/10/2025;Airbnb * Hmpnebscbz (02/02);0;331,96
+24/09/2025;Dm*Temu (03/04);0;69,71
+05/07/2025;Amazon Prime Br (06/12);0;13,9
+04/07/2025;Mp *Epay (06/10);0;47,7
+06/06/2025;Mercadolivre*Umaflex(07/09);0;62,28
+01/01/2001;Subtotal;0;2.222,88
