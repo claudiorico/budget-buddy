@@ -793,6 +793,103 @@ async def get_goals_progress(user: User = Depends(get_current_user)):
     
     return progress_data
 
+# ==================== RECURRING EXPENSES DETECTION ====================
+
+@api_router.get("/dashboard/recurring")
+async def get_recurring_expenses(user: User = Depends(get_current_user)):
+    """Detect recurring expenses based on description patterns"""
+    # Get all expenses for the user
+    expenses = await db.expenses.find(
+        {"user_id": user.user_id},
+        {"_id": 0}
+    ).sort("date", -1).to_list(1000)
+    
+    if not expenses:
+        return []
+    
+    # Group expenses by description (normalized)
+    from collections import defaultdict
+    description_groups = defaultdict(list)
+    
+    for expense in expenses:
+        # Normalize description: lowercase, remove extra spaces
+        normalized = ' '.join(expense["description"].lower().split())
+        description_groups[normalized].append(expense)
+    
+    recurring_expenses = []
+    
+    for description, group in description_groups.items():
+        if len(group) >= 2:  # At least 2 occurrences
+            # Sort by date
+            group.sort(key=lambda x: x["date"])
+            
+            # Calculate average interval between expenses (in days)
+            intervals = []
+            for i in range(1, len(group)):
+                try:
+                    date1 = datetime.strptime(group[i-1]["date"], "%Y-%m-%d")
+                    date2 = datetime.strptime(group[i]["date"], "%Y-%m-%d")
+                    interval = (date2 - date1).days
+                    if interval > 0:
+                        intervals.append(interval)
+                except:
+                    pass
+            
+            if intervals:
+                avg_interval = sum(intervals) / len(intervals)
+                
+                # Determine frequency
+                if 25 <= avg_interval <= 35:
+                    frequency = "Mensal"
+                elif 80 <= avg_interval <= 100:
+                    frequency = "Trimestral"
+                elif 170 <= avg_interval <= 200:
+                    frequency = "Semestral"
+                elif 350 <= avg_interval <= 380:
+                    frequency = "Anual"
+                elif 12 <= avg_interval <= 18:
+                    frequency = "Quinzenal"
+                elif 5 <= avg_interval <= 9:
+                    frequency = "Semanal"
+                else:
+                    frequency = f"~{int(avg_interval)} dias"
+                
+                # Calculate average value
+                avg_value_brl = sum(e["value_brl"] for e in group) / len(group)
+                total_value_brl = sum(e["value_brl"] for e in group)
+                
+                # Get category info
+                category_id = group[0].get("category_id")
+                category_name = "Sem categoria"
+                category_color = "#64748B"
+                if category_id:
+                    cat_doc = await db.categories.find_one({"category_id": category_id}, {"_id": 0})
+                    if cat_doc:
+                        category_name = cat_doc["name"]
+                        category_color = cat_doc["color"]
+                
+                # Predict next occurrence
+                last_date = datetime.strptime(group[-1]["date"], "%Y-%m-%d")
+                next_expected = last_date + timedelta(days=int(avg_interval))
+                
+                recurring_expenses.append({
+                    "description": group[0]["description"],  # Original description
+                    "occurrences": len(group),
+                    "frequency": frequency,
+                    "avg_interval_days": round(avg_interval, 1),
+                    "avg_value_brl": round(avg_value_brl, 2),
+                    "total_value_brl": round(total_value_brl, 2),
+                    "last_date": group[-1]["date"],
+                    "next_expected": next_expected.strftime("%Y-%m-%d"),
+                    "category_name": category_name,
+                    "category_color": category_color
+                })
+    
+    # Sort by occurrences (most frequent first)
+    recurring_expenses.sort(key=lambda x: (-x["occurrences"], -x["total_value_brl"]))
+    
+    return recurring_expenses[:20]  # Return top 20 recurring expenses
+
 # ==================== ROOT ROUTE ====================
 
 @api_router.get("/")
