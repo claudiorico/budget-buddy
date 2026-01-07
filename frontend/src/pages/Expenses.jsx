@@ -55,8 +55,8 @@ export default function Expenses({ user }) {
     setLoading(true);
     try {
       let url = `${API}/expenses?year=${filterYear}`;
-      if (filterMonth) url += `&month=${filterMonth}`;
-      if (filterCategory) url += `&category_id=${filterCategory}`;
+      if (filterMonth && filterMonth !== "all") url += `&month=${filterMonth}`;
+      if (filterCategory && filterCategory !== "all") url += `&category_id=${filterCategory}`;
 
       const [expensesRes, categoriesRes] = await Promise.all([
         fetch(url, { credentials: "include" }),
