@@ -395,49 +395,110 @@ async def import_csv(file: UploadFile = File(...), user: User = Depends(get_curr
         raise HTTPException(status_code=400, detail="File must be a CSV")
     
     content = await file.read()
-    decoded = content.decode('utf-8')
     
-    # Try different delimiters
-    delimiter = ',' if ',' in decoded else ';'
+    # Try to decode with different encodings
+    for encoding in ['utf-8', 'latin-1', 'cp1252']:
+        try:
+            decoded = content.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    
+    # Detect delimiter - prioritize semicolon if present in first line
+    first_line = decoded.split('\n')[0]
+    delimiter = ';' if ';' in first_line else ','
     
     reader = csv.DictReader(io.StringIO(decoded), delimiter=delimiter)
     
     imported = 0
     errors = []
+    skipped = 0
     
     for idx, row in enumerate(reader):
         try:
-            # Map column names (support Portuguese and English)
-            date = row.get('data') or row.get('date') or row.get('Data') or row.get('DATE')
-            description = row.get('descrição') or row.get('descricao') or row.get('description') or row.get('Descrição') or row.get('DESCRICAO')
-            value_usd = row.get('valor dolar') or row.get('valor_dolar') or row.get('value_usd') or row.get('Valor Dolar') or row.get('USD')
-            value_brl = row.get('valor real') or row.get('valor_real') or row.get('value_brl') or row.get('Valor Real') or row.get('BRL')
+            # Map column names (support multiple variations)
+            date = (row.get('data') or row.get('Data') or row.get('DATE') or 
+                   row.get('date') or '')
+            description = (row.get('descricao') or row.get('Descricao') or row.get('DESCRICAO') or
+                          row.get('descrição') or row.get('Descrição') or row.get('description') or '')
+            value_usd = (row.get('ValorDolar') or row.get('valordolar') or row.get('valor dolar') or 
+                        row.get('valor_dolar') or row.get('Valor Dolar') or row.get('value_usd') or 
+                        row.get('USD') or '0')
+            value_brl = (row.get('ValorReal') or row.get('valorreal') or row.get('valor real') or 
+                        row.get('valor_real') or row.get('Valor Real') or row.get('value_brl') or 
+                        row.get('BRL') or '0')
             
-            if not all([date, description, value_usd, value_brl]):
-                errors.append(f"Row {idx + 1}: Missing required fields")
+            # Skip rows without date or description
+            if not date or not description:
+                errors.append(f"Row {idx + 2}: Missing date or description")
                 continue
             
-            # Parse values
-            value_usd = float(str(value_usd).replace(',', '.').replace('R$', '').replace('$', '').strip())
-            value_brl = float(str(value_brl).replace(',', '.').replace('R$', '').replace('$', '').strip())
+            # Skip subtotal rows or invalid dates
+            desc_lower = description.lower().strip()
+            if desc_lower in ['subtotal', 'total', 'saldo']:
+                skipped += 1
+                continue
+            
+            # Parse values - handle Brazilian format (1.234,56 or -1.234,56)
+            def parse_brazilian_number(val):
+                val = str(val).strip()
+                if not val or val == '-':
+                    return 0.0
+                # Remove currency symbols
+                val = val.replace('R$', '').replace('$', '').strip()
+                # Check if negative
+                is_negative = val.startswith('-')
+                val = val.lstrip('-')
+                # Handle Brazilian format: 1.234,56 -> 1234.56
+                if ',' in val and '.' in val:
+                    # Has both - assume 1.234,56 format
+                    val = val.replace('.', '').replace(',', '.')
+                elif ',' in val:
+                    # Only comma - assume decimal separator
+                    val = val.replace(',', '.')
+                # Parse the number
+                try:
+                    num = float(val)
+                    return -num if is_negative else num
+                except ValueError:
+                    return 0.0
+            
+            parsed_usd = parse_brazilian_number(value_usd)
+            parsed_brl = parse_brazilian_number(value_brl)
+            
+            # Skip negative values (payments/credits) if both are negative or zero
+            if parsed_brl < 0 or (parsed_brl == 0 and parsed_usd == 0):
+                skipped += 1
+                continue
             
             # Parse date (support multiple formats)
             date_str = date.strip()
-            for fmt in ['%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%m/%d/%Y']:
+            parsed_date = None
+            for fmt in ['%d/%m/%Y', '%Y-%m-%d', '%d-%m-%Y', '%m/%d/%Y']:
                 try:
                     parsed_date = datetime.strptime(date_str, fmt)
-                    date_str = parsed_date.strftime('%Y-%m-%d')
                     break
                 except ValueError:
                     continue
+            
+            if not parsed_date:
+                errors.append(f"Row {idx + 2}: Invalid date format '{date_str}'")
+                continue
+            
+            # Skip very old dates (like 01/01/2001 used for subtotals)
+            if parsed_date.year < 2020:
+                skipped += 1
+                continue
+            
+            date_str = parsed_date.strftime('%Y-%m-%d')
             
             expense_doc = {
                 "expense_id": f"exp_{uuid.uuid4().hex[:12]}",
                 "user_id": user.user_id,
                 "date": date_str,
                 "description": description.strip(),
-                "value_usd": value_usd,
-                "value_brl": value_brl,
+                "value_usd": parsed_usd,
+                "value_brl": parsed_brl,
                 "category_id": None,
                 "created_at": datetime.now(timezone.utc).isoformat()
             }
@@ -445,10 +506,11 @@ async def import_csv(file: UploadFile = File(...), user: User = Depends(get_curr
             imported += 1
             
         except Exception as e:
-            errors.append(f"Row {idx + 1}: {str(e)}")
+            errors.append(f"Row {idx + 2}: {str(e)}")
     
     return {
         "imported": imported,
+        "skipped": skipped,
         "errors": errors[:10],
         "total_errors": len(errors)
     }
