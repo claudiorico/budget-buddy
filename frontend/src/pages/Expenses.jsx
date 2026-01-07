@@ -587,7 +587,7 @@ export default function Expenses({ user }) {
                             Editar
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => handleDelete(expense.expense_id)}
+                            onClick={() => openDeleteDialog(expense)}
                             className="text-destructive"
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
