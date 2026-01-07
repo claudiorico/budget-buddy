@@ -1,0 +1,73 @@
+{
+  "timestamp": "2026-01-07T01:09:15.242984",
+  "total_tests": 13,
+  "passed_tests": 13,
+  "success_rate": 100.0,
+  "test_results": [
+    {
+      "test": "Get current user (/auth/me)",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get categories",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get expenses",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Create expense",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Update expense",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Delete expense",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get goals",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get categories for goal",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get dashboard summary",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get monthly chart",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get category chart",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get goals progress",
+      "success": true,
+      "details": "Status: 200"
+    },
+    {
+      "test": "Get alerts",
+      "success": true,
+      "details": "Status: 200"
+    }
+  ]
+}
