@@ -16,6 +16,7 @@ Criar um aplicativo para acompanhar os gastos de cartão de crédito, onde o usu
 - Alertas quando atingir 80% e 100% do limite
 - Tema claro/escuro com toggle
 - Moeda principal: BRL
+- **Detecção automática de gastos recorrentes** (assinaturas/despesas fixas)
 
 ## What's Been Implemented (January 2025)
 
@@ -28,17 +29,23 @@ Criar um aplicativo para acompanhar os gastos de cartão de crédito, onde o usu
 - [x] Spending goals CRUD
 - [x] Alerts system (80% and 100% thresholds)
 - [x] Dashboard endpoints (summary, monthly/yearly charts, category breakdown)
+- [x] **Recurring expenses detection** - analyzes expense patterns to identify subscriptions
 
 ### Frontend (React + Tailwind + Shadcn UI)
 - [x] Login page with Google Auth
 - [x] Protected routes with session management
 - [x] Responsive layout with sidebar navigation
 - [x] Dashboard with summary cards, bar chart, pie chart
+- [x] **Recurring expenses section** - shows detected patterns with frequency, avg value
 - [x] Expenses page with table, search, filters, add/edit/delete
 - [x] Categories page with color/icon picker
 - [x] Goals page with progress tracking
 - [x] Theme toggle (dark/light)
 - [x] Toast notifications
+
+### Bug Fixes
+- [x] Fixed CORS issue for credentials mode
+- [x] Fixed Select.Item empty value error
 
 ### Design
 - Neo-Fintech theme with green primary color
@@ -48,6 +55,7 @@ Criar um aplicativo para acompanhar os gastos de cartão de crédito, onde o usu
 ## Prioritized Backlog
 ### P0 (MVP - Done)
 - [x] All core features implemented
+- [x] Recurring expenses detection
 
 ### P1 (Next Phase)
 - [ ] Edit categories (name, color, icon)
@@ -56,10 +64,10 @@ Criar um aplicativo para acompanhar os gastos de cartão de crédito, onde o usu
 - [ ] Date range filters for reports
 
 ### P2 (Future)
-- [ ] Recurring expenses detection
 - [ ] Budget recommendations based on spending patterns
 - [ ] Multiple card support
 - [ ] Currency conversion settings
+- [ ] Notifications push for upcoming recurring expenses
 
 ## Next Action Items
 1. Test full auth flow with real Google login
