@@ -1,0 +1,32 @@
+# Render Blueprint - Deploy automático
+# https://render.com/docs/blueprint-spec
+
+services:
+  # Backend API
+  - type: web
+    name: budgetbuddy-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    region: ohio
+    plan: free
+    healthCheckPath: /api/
+    envVars:
+      - key: MONGO_URL
+        sync: false  # Configurar manualmente no dashboard
+      - key: DB_NAME
+        value: budgetbuddy
+      - key: CORS_ORIGINS
+        sync: false  # Atualizar com URL do frontend após deploy
+
+  # Frontend React
+  - type: web
+    name: budgetbuddy-frontend
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    region: ohio
+    plan: free
+    envVars:
+      - key: REACT_APP_BACKEND_URL
+        sync: false  # Atualizar com URL do backend após deploy
