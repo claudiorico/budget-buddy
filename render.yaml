@@ -13,11 +13,13 @@ services:
     healthCheckPath: /api/
     envVars:
       - key: MONGO_URL
-        sync: false  # Configurar manualmente no dashboard
+        sync: false
       - key: DB_NAME
         value: budgetbuddy
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
       - key: CORS_ORIGINS
-        sync: false  # Atualizar com URL do frontend após deploy
+        sync: false
 
   # Frontend React
   - type: web
@@ -29,4 +31,16 @@ services:
     plan: free
     envVars:
       - key: REACT_APP_BACKEND_URL
-        sync: false  # Atualizar com URL do backend após deploy
+        sync: false
+      - key: REACT_APP_FIREBASE_API_KEY
+        sync: false
+      - key: REACT_APP_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: REACT_APP_FIREBASE_PROJECT_ID
+        sync: false
+      - key: REACT_APP_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: REACT_APP_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: REACT_APP_FIREBASE_APP_ID
+        sync: false
