@@ -1,18 +1,23 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, UploadFile, File, Depends
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import json
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional
 import uuid
 from datetime import datetime, timezone, timedelta
-import httpx
 import csv
 import io
+
+# Firebase Admin SDK
+import firebase_admin
+from firebase_admin import credentials, auth
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -22,11 +27,31 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
+# Initialize Firebase Admin
+firebase_credentials_path = os.environ.get('FIREBASE_CREDENTIALS_PATH', ROOT_DIR / 'firebase-admin.json')
+firebase_credentials_json = os.environ.get('FIREBASE_CREDENTIALS_JSON')
+
+if firebase_credentials_json:
+    # Use JSON string from environment variable (for production)
+    cred_dict = json.loads(firebase_credentials_json)
+    cred = credentials.Certificate(cred_dict)
+elif os.path.exists(firebase_credentials_path):
+    # Use file path (for local development)
+    cred = credentials.Certificate(str(firebase_credentials_path))
+else:
+    raise Exception("Firebase credentials not found. Set FIREBASE_CREDENTIALS_JSON or FIREBASE_CREDENTIALS_PATH")
+
+if not firebase_admin._apps:
+    firebase_admin.initialize_app(cred)
+
 # Create the main app
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+
+# Security
+security = HTTPBearer()
 
 # Configure logging
 logging.basicConfig(
@@ -107,144 +132,72 @@ class Alert(BaseModel):
     is_read: bool = False
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-# ==================== AUTH HELPERS ====================
+# ==================== FIREBASE AUTH HELPER ====================
 
-async def get_current_user(request: Request) -> User:
-    """Extract user from session token in cookies or Authorization header"""
-    session_token = request.cookies.get("session_token")
-    
-    if not session_token:
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            session_token = auth_header.split(" ")[1]
-    
-    if not session_token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    
-    session_doc = await db.user_sessions.find_one(
-        {"session_token": session_token},
-        {"_id": 0}
-    )
-    
-    if not session_doc:
-        raise HTTPException(status_code=401, detail="Invalid session")
-    
-    expires_at = session_doc.get("expires_at")
-    if isinstance(expires_at, str):
-        expires_at = datetime.fromisoformat(expires_at)
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if expires_at < datetime.now(timezone.utc):
-        raise HTTPException(status_code=401, detail="Session expired")
-    
-    user_doc = await db.users.find_one(
-        {"user_id": session_doc["user_id"]},
-        {"_id": 0}
-    )
-    
-    if not user_doc:
-        raise HTTPException(status_code=401, detail="User not found")
-    
-    return User(**user_doc)
-
-# ==================== AUTH ROUTES ====================
-
-@api_router.post("/auth/session")
-async def create_session(request: Request, response: Response):
-    """Exchange session_id for session_token"""
-    body = await request.json()
-    session_id = body.get("session_id")
-    
-    if not session_id:
-        raise HTTPException(status_code=400, detail="session_id required")
-    
-    # Call Emergent Auth API
-    async with httpx.AsyncClient() as client_http:
-        auth_response = await client_http.get(
-            "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-            headers={"X-Session-ID": session_id}
-        )
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
+    """Verify Firebase ID token and get/create user"""
+    try:
+        # Verify the Firebase ID token
+        decoded_token = auth.verify_id_token(credentials.credentials)
         
-        if auth_response.status_code != 200:
-            raise HTTPException(status_code=401, detail="Invalid session_id")
+        firebase_uid = decoded_token['uid']
+        email = decoded_token.get('email', '')
+        name = decoded_token.get('name', email.split('@')[0])
+        picture = decoded_token.get('picture')
         
-        auth_data = auth_response.json()
-    
-    user_id = f"user_{uuid.uuid4().hex[:12]}"
-    session_token = auth_data.get("session_token")
-    email = auth_data.get("email")
-    name = auth_data.get("name")
-    picture = auth_data.get("picture")
-    
-    # Check if user exists
-    existing_user = await db.users.find_one({"email": email}, {"_id": 0})
-    
-    if existing_user:
-        user_id = existing_user["user_id"]
-        # Update user info
-        await db.users.update_one(
-            {"user_id": user_id},
-            {"$set": {"name": name, "picture": picture}}
-        )
-    else:
-        # Create new user
-        user_doc = {
-            "user_id": user_id,
-            "email": email,
-            "name": name,
-            "picture": picture,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.users.insert_one(user_doc)
+        # Check if user exists in our database
+        existing_user = await db.users.find_one({"user_id": firebase_uid}, {"_id": 0})
         
-        # Create default categories for new user
-        default_categories = [
-            {"name": "Mercado", "color": "#22C55E", "icon": "shopping-cart"},
-            {"name": "Compras", "color": "#6366F1", "icon": "shopping-bag"},
-            {"name": "Presente", "color": "#EC4899", "icon": "gift"},
-            {"name": "Gasolina", "color": "#F59E0B", "icon": "fuel"},
-            {"name": "Casa", "color": "#8B5CF6", "icon": "home"},
-            {"name": "Outros", "color": "#64748B", "icon": "tag"},
-        ]
-        for cat in default_categories:
-            cat_doc = {
-                "category_id": f"cat_{uuid.uuid4().hex[:12]}",
-                "user_id": user_id,
-                "name": cat["name"],
-                "color": cat["color"],
-                "icon": cat["icon"],
-                "is_default": True,
+        if existing_user:
+            # Update user info if changed
+            await db.users.update_one(
+                {"user_id": firebase_uid},
+                {"$set": {"name": name, "picture": picture}}
+            )
+            return User(**existing_user)
+        else:
+            # Create new user
+            user_doc = {
+                "user_id": firebase_uid,
+                "email": email,
+                "name": name,
+                "picture": picture,
                 "created_at": datetime.now(timezone.utc).isoformat()
             }
-            await db.categories.insert_one(cat_doc)
-    
-    # Store session
-    expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-    session_doc = {
-        "user_id": user_id,
-        "session_token": session_token,
-        "expires_at": expires_at.isoformat(),
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.user_sessions.insert_one(session_doc)
-    
-    # Set cookie
-    response.set_cookie(
-        key="session_token",
-        value=session_token,
-        httponly=True,
-        secure=True,
-        samesite="none",
-        path="/",
-        max_age=7 * 24 * 60 * 60
-    )
-    
-    return {
-        "user_id": user_id,
-        "email": email,
-        "name": name,
-        "picture": picture
-    }
+            await db.users.insert_one(user_doc)
+            
+            # Create default categories for new user
+            default_categories = [
+                {"name": "Mercado", "color": "#22C55E", "icon": "shopping-cart"},
+                {"name": "Compras", "color": "#6366F1", "icon": "shopping-bag"},
+                {"name": "Presente", "color": "#EC4899", "icon": "gift"},
+                {"name": "Gasolina", "color": "#F59E0B", "icon": "fuel"},
+                {"name": "Casa", "color": "#8B5CF6", "icon": "home"},
+                {"name": "Outros", "color": "#64748B", "icon": "tag"},
+            ]
+            for cat in default_categories:
+                cat_doc = {
+                    "category_id": f"cat_{uuid.uuid4().hex[:12]}",
+                    "user_id": firebase_uid,
+                    "name": cat["name"],
+                    "color": cat["color"],
+                    "icon": cat["icon"],
+                    "is_default": True,
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.categories.insert_one(cat_doc)
+            
+            return User(**user_doc)
+            
+    except auth.InvalidIdTokenError:
+        raise HTTPException(status_code=401, detail="Invalid authentication token")
+    except auth.ExpiredIdTokenError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except Exception as e:
+        logger.error(f"Auth error: {str(e)}")
+        raise HTTPException(status_code=401, detail="Authentication failed")
+
+# ==================== AUTH ROUTES ====================
 
 @api_router.get("/auth/me")
 async def get_me(user: User = Depends(get_current_user)):
@@ -255,17 +208,6 @@ async def get_me(user: User = Depends(get_current_user)):
         "name": user.name,
         "picture": user.picture
     }
-
-@api_router.post("/auth/logout")
-async def logout(request: Request, response: Response):
-    """Logout user"""
-    session_token = request.cookies.get("session_token")
-    
-    if session_token:
-        await db.user_sessions.delete_one({"session_token": session_token})
-    
-    response.delete_cookie(key="session_token", path="/")
-    return {"message": "Logged out successfully"}
 
 # ==================== CATEGORY ROUTES ====================
 
@@ -319,10 +261,8 @@ async def get_expenses(
     query = {"user_id": user.user_id}
     
     if month and year:
-        # Filter by month (date starts with YYYY-MM)
         query["date"] = {"$regex": f"^{year}-{month.zfill(2)}"}
     elif year:
-        # Filter by year
         query["date"] = {"$regex": f"^{year}"}
     
     if category_id:
