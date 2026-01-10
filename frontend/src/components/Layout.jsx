@@ -1,14 +1,11 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "./ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { toast } from "sonner";
+import { useAuth } from "../contexts/AuthContext";
 import { CreditCard, LayoutDashboard, Receipt, Tag, Target, Menu, LogOut, Sun, Moon, User } from "lucide-react";
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
 
 const NAV_ITEMS = [
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -19,12 +16,11 @@ const NAV_ITEMS = [
 
 export default function Layout({ children, user }) {
   const location = useLocation();
-  const navigate = useNavigate();
+  const { logout } = useAuth();
   const [isDark, setIsDark] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    // Check for saved theme preference or system preference
     const savedTheme = localStorage.getItem("theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     
@@ -46,15 +42,7 @@ export default function Layout({ children, user }) {
   };
 
   const handleLogout = async () => {
-    try {
-      await fetch(`${API}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-      navigate("/login", { replace: true });
-    } catch (error) {
-      toast.error("Erro ao fazer logout");
-    }
+    await logout();
   };
 
   const NavLinks = ({ onItemClick }) => (
