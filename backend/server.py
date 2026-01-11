@@ -902,6 +902,9 @@ async def root():
 app.include_router(api_router)
 
 cors_origins = os.environ.get('CORS_ORIGINS', '*').split(',')
+
+print("CORS_ORIGINS:", cors_origins)
+
 # When credentials are included, cannot use wildcard origin
 if cors_origins == ['*']:
     cors_origins = [
