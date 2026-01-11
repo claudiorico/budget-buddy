@@ -47,6 +47,25 @@ if not firebase_admin._apps:
 # Create the main app
 app = FastAPI()
 
+cors_origins = os.environ.get('CORS_ORIGINS', '*').split(',')
+
+print("CORS_ORIGINS:", cors_origins)
+
+# When credentials are included, cannot use wildcard origin
+if cors_origins == ['*']:
+    cors_origins = [
+        "http://localhost:3000",
+        "https://budget-buddy-3944.preview.emergentagent.com"
+    ]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
@@ -900,25 +919,6 @@ async def root():
 
 # Include the router in the main app
 app.include_router(api_router)
-
-cors_origins = os.environ.get('CORS_ORIGINS', '*').split(',')
-
-print("CORS_ORIGINS:", cors_origins)
-
-# When credentials are included, cannot use wildcard origin
-if cors_origins == ['*']:
-    cors_origins = [
-        "http://localhost:3000",
-        "https://budget-buddy-3944.preview.emergentagent.com"
-    ]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=cors_origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
