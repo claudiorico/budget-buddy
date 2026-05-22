@@ -8,9 +8,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Progress } from "../components/ui/progress";
 import { toast } from "sonner";
 import { apiGet, apiPost, apiDelete } from "../lib/api";
+import { useVault } from "../contexts/VaultContext";
+import { decryptExpenses } from "../lib/crypto";
+import { computeGoalsProgress } from "../lib/aggregations";
 import { Plus, Trash2, Target, AlertTriangle } from "lucide-react";
 
 export default function Goals() {
+  const { dek, dekVersion } = useVault();
   const [goals, setGoals] = useState([]);
   const [goalsProgress, setGoalsProgress] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -18,15 +22,25 @@ export default function Goals() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ category_id: "", monthly_limit: "" });
 
-  useEffect(() => { fetchData(); }, []);
+  useEffect(() => { if (dek) fetchData(); }, [dekVersion]);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [goalsRes, progressRes, categoriesRes] = await Promise.all([apiGet("/goals"), apiGet("/dashboard/goals-progress"), apiGet("/categories")]);
-      if (goalsRes.ok) setGoals(await goalsRes.json());
-      if (progressRes.ok) setGoalsProgress(await progressRes.json());
-      if (categoriesRes.ok) setCategories(await categoriesRes.json());
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const [goalsRes, expensesRes, categoriesRes] = await Promise.all([
+        apiGet("/goals"),
+        apiGet(`/expenses?year=${now.getFullYear()}&month=${String(now.getMonth() + 1).padStart(2, '0')}`),
+        apiGet("/categories"),
+      ]);
+      const fetchedGoals = goalsRes.ok ? await goalsRes.json() : [];
+      const rawExpenses = expensesRes.ok ? await expensesRes.json() : [];
+      const cats = categoriesRes.ok ? await categoriesRes.json() : [];
+      const expenses = await decryptExpenses(dek, rawExpenses);
+      setGoals(fetchedGoals);
+      setCategories(cats);
+      setGoalsProgress(computeGoalsProgress(expenses, fetchedGoals, cats, currentMonth));
     } catch (error) { toast.error("Erro ao carregar dados"); }
     finally { setLoading(false); }
   };

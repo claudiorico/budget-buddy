@@ -6,12 +6,19 @@ import { Progress } from "../components/ui/progress";
 import { Badge } from "../components/ui/badge";
 import { toast } from "sonner";
 import { useAuth } from "../contexts/AuthContext";
+import { useVault } from "../contexts/VaultContext";
 import { apiGet, apiPut } from "../lib/api";
+import { decryptExpenses } from "../lib/crypto";
+import {
+  computeSummary, computeMonthlyChart, computeCategoryChart,
+  computeGoalsProgress, computeRecurring
+} from "../lib/aggregations";
 import { CreditCard, TrendingUp, Calendar, AlertTriangle, Bell, X, RefreshCw } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { dek, dekVersion } = useVault();
   const [summary, setSummary] = useState(null);
   const [monthlyChart, setMonthlyChart] = useState([]);
   const [categoryChart, setCategoryChart] = useState([]);
@@ -25,27 +32,35 @@ export default function Dashboard() {
   const years = Array.from({ length: 5 }, (_, i) => (currentYear - i).toString());
 
   useEffect(() => {
-    fetchDashboardData();
-  }, [selectedYear]);
+    if (dek) fetchDashboardData();
+  }, [selectedYear, dekVersion]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      const [summaryRes, monthlyRes, categoryRes, goalsRes, alertsRes, recurringRes] = await Promise.all([
-        apiGet("/dashboard/summary"),
-        apiGet(`/dashboard/monthly-chart?year=${selectedYear}`),
-        apiGet(`/dashboard/category-chart?year=${selectedYear}`),
-        apiGet("/dashboard/goals-progress"),
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      const [expensesRes, goalsRes, alertsRes, categoriesRes] = await Promise.all([
+        apiGet(`/expenses?year=${selectedYear}`),
+        apiGet("/goals"),
         apiGet("/alerts"),
-        apiGet("/dashboard/recurring"),
+        apiGet("/categories"),
       ]);
 
-      if (summaryRes.ok) setSummary(await summaryRes.json());
-      if (monthlyRes.ok) setMonthlyChart(await monthlyRes.json());
-      if (categoryRes.ok) setCategoryChart(await categoryRes.json());
-      if (goalsRes.ok) setGoalsProgress(await goalsRes.json());
-      if (alertsRes.ok) setAlerts(await alertsRes.json());
-      if (recurringRes.ok) setRecurringExpenses(await recurringRes.json());
+      const rawExpenses = expensesRes.ok ? await expensesRes.json() : [];
+      const goals      = goalsRes.ok      ? await goalsRes.json()      : [];
+      const alertsData = alertsRes.ok     ? await alertsRes.json()     : [];
+      const cats       = categoriesRes.ok ? await categoriesRes.json() : [];
+
+      const expenses = await decryptExpenses(dek, rawExpenses);
+
+      setSummary(computeSummary(expenses, currentMonth, selectedYear, cats));
+      setMonthlyChart(computeMonthlyChart(expenses, selectedYear));
+      setCategoryChart(computeCategoryChart(expenses, selectedYear, null, cats));
+      setGoalsProgress(computeGoalsProgress(expenses, goals, cats, currentMonth));
+      setRecurringExpenses(computeRecurring(expenses, cats));
+      setAlerts(alertsData);
     } catch (error) {
       toast.error("Erro ao carregar dados do dashboard");
     } finally {

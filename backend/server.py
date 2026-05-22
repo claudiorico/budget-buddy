@@ -109,25 +109,62 @@ class Expense(BaseModel):
     expense_id: str = Field(default_factory=lambda: f"exp_{uuid.uuid4().hex[:12]}")
     user_id: str
     date: str  # YYYY-MM-DD format
-    description: str
-    value_usd: float
-    value_brl: float
     category_id: Optional[str] = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class ExpenseCreate(BaseModel):
-    date: str
-    description: str
-    value_usd: float
-    value_brl: float
-    category_id: Optional[str] = None
-
-class ExpenseUpdate(BaseModel):
-    date: Optional[str] = None
+    # Plaintext fields (legacy / pre-migration)
     description: Optional[str] = None
     value_usd: Optional[float] = None
     value_brl: Optional[float] = None
+    # Encrypted fields
+    encrypted: bool = False
+    description_enc: Optional[str] = None
+    value_usd_enc: Optional[str] = None
+    value_brl_enc: Optional[str] = None
+
+class ExpenseCreate(BaseModel):
+    date: str
     category_id: Optional[str] = None
+    # Plaintext path (legacy)
+    description: Optional[str] = None
+    value_usd: Optional[float] = None
+    value_brl: Optional[float] = None
+    # Encrypted path
+    encrypted: bool = False
+    description_enc: Optional[str] = None
+    value_usd_enc: Optional[str] = None
+    value_brl_enc: Optional[str] = None
+
+class ExpenseUpdate(BaseModel):
+    date: Optional[str] = None
+    category_id: Optional[str] = None
+    description: Optional[str] = None
+    value_usd: Optional[float] = None
+    value_brl: Optional[float] = None
+    encrypted: Optional[bool] = None
+    description_enc: Optional[str] = None
+    value_usd_enc: Optional[str] = None
+    value_brl_enc: Optional[str] = None
+
+class VaultSetupRequest(BaseModel):
+    salt: str
+    auth_verifier: str
+    wrapped_dek: str
+    recovery_salt: str
+    wrapped_dek_recovery: str
+
+class VaultRecoverRequest(BaseModel):
+    new_salt: str
+    new_auth_verifier: str
+    new_wrapped_dek: str
+
+class MigrationItem(BaseModel):
+    expense_id: str
+    description_enc: str
+    value_usd_enc: str
+    value_brl_enc: str
+
+class MigrationRequest(BaseModel):
+    items: List[MigrationItem]
 
 class SpendingGoal(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -228,6 +265,62 @@ async def get_me(user: User = Depends(get_current_user)):
         "picture": user.picture
     }
 
+# ==================== VAULT ROUTES ====================
+
+@api_router.post("/vault/setup")
+async def vault_setup(data: VaultSetupRequest, user: User = Depends(get_current_user)):
+    """First-time vault setup — stores encrypted DEK and auth verifier"""
+    existing = await db.vault_keys.find_one({"user_id": user.user_id})
+    if existing:
+        raise HTTPException(status_code=409, detail="Vault already configured")
+    doc = {
+        "user_id": user.user_id,
+        "salt": data.salt,
+        "auth_verifier": data.auth_verifier,
+        "wrapped_dek": data.wrapped_dek,
+        "recovery_salt": data.recovery_salt,
+        "wrapped_dek_recovery": data.wrapped_dek_recovery,
+        "migration_done": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.vault_keys.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/vault/key")
+async def get_vault_key(user: User = Depends(get_current_user)):
+    """Get encrypted vault parameters for client to unlock"""
+    doc = await db.vault_keys.find_one({"user_id": user.user_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Vault not found")
+    return doc
+
+@api_router.put("/vault/recover")
+async def vault_recover(data: VaultRecoverRequest, user: User = Depends(get_current_user)):
+    """Re-wrap DEK with new vault password after recovery key use"""
+    existing = await db.vault_keys.find_one({"user_id": user.user_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Vault not found")
+    await db.vault_keys.update_one(
+        {"user_id": user.user_id},
+        {"$set": {
+            "salt": data.new_salt,
+            "auth_verifier": data.new_auth_verifier,
+            "wrapped_dek": data.new_wrapped_dek
+        }}
+    )
+    updated = await db.vault_keys.find_one({"user_id": user.user_id}, {"_id": 0})
+    return updated
+
+@api_router.patch("/vault/migration-done")
+async def mark_migration_done(user: User = Depends(get_current_user)):
+    """Mark that the user's plaintext expenses have been migrated to encrypted"""
+    await db.vault_keys.update_one(
+        {"user_id": user.user_id},
+        {"$set": {"migration_done": True}}
+    )
+    return {"ok": True}
+
 # ==================== CATEGORY ROUTES ====================
 
 @api_router.get("/categories")
@@ -292,22 +385,32 @@ async def get_expenses(
 
 @api_router.post("/expenses")
 async def create_expense(data: ExpenseCreate, user: User = Depends(get_current_user)):
-    """Create a new expense"""
+    """Create a new expense (plaintext or encrypted)"""
     expense_doc = {
         "expense_id": f"exp_{uuid.uuid4().hex[:12]}",
         "user_id": user.user_id,
         "date": data.date,
-        "description": data.description,
-        "value_usd": data.value_usd,
-        "value_brl": data.value_brl,
         "category_id": data.category_id,
-        "created_at": datetime.now(timezone.utc).isoformat()
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "encrypted": data.encrypted,
     }
+    if data.encrypted:
+        expense_doc["description_enc"] = data.description_enc
+        expense_doc["value_usd_enc"] = data.value_usd_enc
+        expense_doc["value_brl_enc"] = data.value_brl_enc
+        expense_doc["description"] = None
+        expense_doc["value_usd"] = None
+        expense_doc["value_brl"] = None
+    else:
+        expense_doc["description"] = data.description
+        expense_doc["value_usd"] = data.value_usd
+        expense_doc["value_brl"] = data.value_brl
     await db.expenses.insert_one(expense_doc)
-    
-    # Check spending goals and create alerts
-    await check_spending_goals(user.user_id, data.category_id)
-    
+
+    # Check spending goals only for plaintext expenses (encrypted = client handles)
+    if not data.encrypted:
+        await check_spending_goals(user.user_id, data.category_id)
+
     return {k: v for k, v in expense_doc.items() if k != "_id"}
 
 @api_router.put("/expenses/{expense_id}")
@@ -346,6 +449,29 @@ async def delete_expense(expense_id: str, user: User = Depends(get_current_user)
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Expense not found")
     return {"message": "Expense deleted"}
+
+@api_router.post("/expenses/migrate")
+async def migrate_expenses(data: MigrationRequest, user: User = Depends(get_current_user)):
+    """Batch-encrypt existing plaintext expenses (migration). Max 200 per call."""
+    if len(data.items) > 200:
+        raise HTTPException(status_code=400, detail="Max 200 items per batch")
+    migrated = 0
+    for item in data.items:
+        result = await db.expenses.update_one(
+            {"expense_id": item.expense_id, "user_id": user.user_id},
+            {"$set": {
+                "encrypted": True,
+                "description_enc": item.description_enc,
+                "value_usd_enc": item.value_usd_enc,
+                "value_brl_enc": item.value_brl_enc,
+                "description": None,
+                "value_usd": None,
+                "value_brl": None,
+            }}
+        )
+        if result.matched_count:
+            migrated += 1
+    return {"migrated": migrated, "total": len(data.items)}
 
 @api_router.post("/expenses/import")
 async def import_csv(file: UploadFile = File(...), user: User = Depends(get_current_user)):
@@ -609,307 +735,43 @@ async def check_spending_goals(user_id: str, category_id: Optional[str]):
 
 # ==================== DASHBOARD ROUTES ====================
 
+# ==================== DASHBOARD ROUTES (deprecated — aggregation moved to client) ====================
+
+_DEPRECATION_REASON = "Client-side aggregation required for zero-knowledge encrypted data"
+
 @api_router.get("/dashboard/summary")
-async def get_dashboard_summary(user: User = Depends(get_current_user)):
-    """Get dashboard summary data"""
-    now = datetime.now(timezone.utc)
-    current_month = now.strftime('%Y-%m')
-    current_year = now.strftime('%Y')
-    
-    # Monthly total
-    monthly_pipeline = [
-        {"$match": {
-            "user_id": user.user_id,
-            "date": {"$regex": f"^{current_month}"}
-        }},
-        {"$group": {
-            "_id": None,
-            "total_brl": {"$sum": "$value_brl"},
-            "total_usd": {"$sum": "$value_usd"},
-            "count": {"$sum": 1}
-        }}
-    ]
-    monthly_result = await db.expenses.aggregate(monthly_pipeline).to_list(1)
-    monthly = monthly_result[0] if monthly_result else {"total_brl": 0, "total_usd": 0, "count": 0}
-    
-    # Yearly total
-    yearly_pipeline = [
-        {"$match": {
-            "user_id": user.user_id,
-            "date": {"$regex": f"^{current_year}"}
-        }},
-        {"$group": {
-            "_id": None,
-            "total_brl": {"$sum": "$value_brl"},
-            "total_usd": {"$sum": "$value_usd"},
-            "count": {"$sum": 1}
-        }}
-    ]
-    yearly_result = await db.expenses.aggregate(yearly_pipeline).to_list(1)
-    yearly = yearly_result[0] if yearly_result else {"total_brl": 0, "total_usd": 0, "count": 0}
-    
-    # Categories breakdown for current month
-    categories_pipeline = [
-        {"$match": {
-            "user_id": user.user_id,
-            "date": {"$regex": f"^{current_month}"}
-        }},
-        {"$group": {
-            "_id": "$category_id",
-            "total_brl": {"$sum": "$value_brl"}
-        }},
-        {"$sort": {"total_brl": -1}}
-    ]
-    categories_result = await db.expenses.aggregate(categories_pipeline).to_list(100)
-    
-    # Get category names
-    categories_data = []
-    for cat in categories_result:
-        if cat["_id"]:
-            cat_doc = await db.categories.find_one({"category_id": cat["_id"]}, {"_id": 0})
-            if cat_doc:
-                categories_data.append({
-                    "category_id": cat["_id"],
-                    "name": cat_doc["name"],
-                    "color": cat_doc["color"],
-                    "total_brl": cat["total_brl"]
-                })
-        else:
-            categories_data.append({
-                "category_id": None,
-                "name": "Sem categoria",
-                "color": "#64748B",
-                "total_brl": cat["total_brl"]
-            })
-    
+async def get_dashboard_summary(response: Response, user: User = Depends(get_current_user)):
+    response.headers["Deprecation"] = "true"
+    response.headers["X-Deprecation-Reason"] = _DEPRECATION_REASON
     return {
-        "monthly": {
-            "total_brl": monthly.get("total_brl", 0),
-            "total_usd": monthly.get("total_usd", 0),
-            "count": monthly.get("count", 0)
-        },
-        "yearly": {
-            "total_brl": yearly.get("total_brl", 0),
-            "total_usd": yearly.get("total_usd", 0),
-            "count": yearly.get("count", 0)
-        },
-        "categories": categories_data
+        "monthly": {"total_brl": 0, "total_usd": 0, "count": 0},
+        "yearly": {"total_brl": 0, "total_usd": 0, "count": 0},
+        "categories": []
     }
 
 @api_router.get("/dashboard/monthly-chart")
-async def get_monthly_chart(year: str, user: User = Depends(get_current_user)):
-    """Get monthly spending data for a year"""
-    months = []
-    for month in range(1, 13):
-        month_str = f"{year}-{str(month).zfill(2)}"
-        pipeline = [
-            {"$match": {
-                "user_id": user.user_id,
-                "date": {"$regex": f"^{month_str}"}
-            }},
-            {"$group": {
-                "_id": None,
-                "total_brl": {"$sum": "$value_brl"}
-            }}
-        ]
-        result = await db.expenses.aggregate(pipeline).to_list(1)
-        total = result[0]["total_brl"] if result else 0
-        months.append({
-            "month": month,
-            "month_name": ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"][month - 1],
-            "total_brl": total
-        })
-    
-    return months
+async def get_monthly_chart(year: str, response: Response, user: User = Depends(get_current_user)):
+    response.headers["Deprecation"] = "true"
+    response.headers["X-Deprecation-Reason"] = _DEPRECATION_REASON
+    return []
 
 @api_router.get("/dashboard/category-chart")
-async def get_category_chart(
-    year: str,
-    month: Optional[str] = None,
-    user: User = Depends(get_current_user)
-):
-    """Get spending by category"""
-    if month:
-        date_regex = f"^{year}-{month.zfill(2)}"
-    else:
-        date_regex = f"^{year}"
-    
-    pipeline = [
-        {"$match": {
-            "user_id": user.user_id,
-            "date": {"$regex": date_regex}
-        }},
-        {"$group": {
-            "_id": "$category_id",
-            "total_brl": {"$sum": "$value_brl"}
-        }},
-        {"$sort": {"total_brl": -1}}
-    ]
-    
-    result = await db.expenses.aggregate(pipeline).to_list(100)
-    
-    chart_data = []
-    for item in result:
-        if item["_id"]:
-            cat_doc = await db.categories.find_one({"category_id": item["_id"]}, {"_id": 0})
-            if cat_doc:
-                chart_data.append({
-                    "category_id": item["_id"],
-                    "name": cat_doc["name"],
-                    "color": cat_doc["color"],
-                    "total_brl": item["total_brl"]
-                })
-        else:
-            chart_data.append({
-                "category_id": None,
-                "name": "Sem categoria",
-                "color": "#64748B",
-                "total_brl": item["total_brl"]
-            })
-    
-    return chart_data
+async def get_category_chart(year: str, response: Response, month: Optional[str] = None, user: User = Depends(get_current_user)):
+    response.headers["Deprecation"] = "true"
+    response.headers["X-Deprecation-Reason"] = _DEPRECATION_REASON
+    return []
 
 @api_router.get("/dashboard/goals-progress")
-async def get_goals_progress(user: User = Depends(get_current_user)):
-    """Get spending goals progress"""
-    goals = await db.spending_goals.find(
-        {"user_id": user.user_id},
-        {"_id": 0}
-    ).to_list(100)
-    
-    now = datetime.now(timezone.utc)
-    month_prefix = now.strftime('%Y-%m')
-    
-    progress_data = []
-    for goal in goals:
-        pipeline = [
-            {"$match": {
-                "user_id": user.user_id,
-                "category_id": goal["category_id"],
-                "date": {"$regex": f"^{month_prefix}"}
-            }},
-            {"$group": {
-                "_id": None,
-                "total": {"$sum": "$value_brl"}
-            }}
-        ]
-        result = await db.expenses.aggregate(pipeline).to_list(1)
-        spent = result[0]["total"] if result else 0
-        
-        cat_doc = await db.categories.find_one(
-            {"category_id": goal["category_id"]},
-            {"_id": 0}
-        )
-        
-        if cat_doc:
-            progress_data.append({
-                "goal_id": goal["goal_id"],
-                "category_id": goal["category_id"],
-                "category_name": cat_doc["name"],
-                "category_color": cat_doc["color"],
-                "monthly_limit": goal["monthly_limit"],
-                "spent": spent,
-                "percentage": min((spent / goal["monthly_limit"]) * 100, 100) if goal["monthly_limit"] > 0 else 0
-            })
-    
-    return progress_data
-
-# ==================== RECURRING EXPENSES DETECTION ====================
+async def get_goals_progress(response: Response, user: User = Depends(get_current_user)):
+    response.headers["Deprecation"] = "true"
+    response.headers["X-Deprecation-Reason"] = _DEPRECATION_REASON
+    return []
 
 @api_router.get("/dashboard/recurring")
-async def get_recurring_expenses(user: User = Depends(get_current_user)):
-    """Detect recurring expenses based on description patterns"""
-    # Get all expenses for the user
-    expenses = await db.expenses.find(
-        {"user_id": user.user_id},
-        {"_id": 0}
-    ).sort("date", -1).to_list(1000)
-    
-    if not expenses:
-        return []
-    
-    # Group expenses by description (normalized)
-    from collections import defaultdict
-    description_groups = defaultdict(list)
-    
-    for expense in expenses:
-        # Normalize description: lowercase, remove extra spaces
-        normalized = ' '.join(expense["description"].lower().split())
-        description_groups[normalized].append(expense)
-    
-    recurring_expenses = []
-    
-    for description, group in description_groups.items():
-        if len(group) >= 2:  # At least 2 occurrences
-            # Sort by date
-            group.sort(key=lambda x: x["date"])
-            
-            # Calculate average interval between expenses (in days)
-            intervals = []
-            for i in range(1, len(group)):
-                try:
-                    date1 = datetime.strptime(group[i-1]["date"], "%Y-%m-%d")
-                    date2 = datetime.strptime(group[i]["date"], "%Y-%m-%d")
-                    interval = (date2 - date1).days
-                    if interval > 0:
-                        intervals.append(interval)
-                except:
-                    pass
-            
-            if intervals:
-                avg_interval = sum(intervals) / len(intervals)
-                
-                # Determine frequency
-                if 25 <= avg_interval <= 35:
-                    frequency = "Mensal"
-                elif 80 <= avg_interval <= 100:
-                    frequency = "Trimestral"
-                elif 170 <= avg_interval <= 200:
-                    frequency = "Semestral"
-                elif 350 <= avg_interval <= 380:
-                    frequency = "Anual"
-                elif 12 <= avg_interval <= 18:
-                    frequency = "Quinzenal"
-                elif 5 <= avg_interval <= 9:
-                    frequency = "Semanal"
-                else:
-                    frequency = f"~{int(avg_interval)} dias"
-                
-                # Calculate average value
-                avg_value_brl = sum(e["value_brl"] for e in group) / len(group)
-                total_value_brl = sum(e["value_brl"] for e in group)
-                
-                # Get category info
-                category_id = group[0].get("category_id")
-                category_name = "Sem categoria"
-                category_color = "#64748B"
-                if category_id:
-                    cat_doc = await db.categories.find_one({"category_id": category_id}, {"_id": 0})
-                    if cat_doc:
-                        category_name = cat_doc["name"]
-                        category_color = cat_doc["color"]
-                
-                # Predict next occurrence
-                last_date = datetime.strptime(group[-1]["date"], "%Y-%m-%d")
-                next_expected = last_date + timedelta(days=int(avg_interval))
-                
-                recurring_expenses.append({
-                    "description": group[0]["description"],  # Original description
-                    "occurrences": len(group),
-                    "frequency": frequency,
-                    "avg_interval_days": round(avg_interval, 1),
-                    "avg_value_brl": round(avg_value_brl, 2),
-                    "total_value_brl": round(total_value_brl, 2),
-                    "last_date": group[-1]["date"],
-                    "next_expected": next_expected.strftime("%Y-%m-%d"),
-                    "category_name": category_name,
-                    "category_color": category_color
-                })
-    
-    # Sort by occurrences (most frequent first)
-    recurring_expenses.sort(key=lambda x: (-x["occurrences"], -x["total_value_brl"]))
-    
-    return recurring_expenses[:20]  # Return top 20 recurring expenses
+async def get_recurring_expenses(response: Response, user: User = Depends(get_current_user)):
+    response.headers["Deprecation"] = "true"
+    response.headers["X-Deprecation-Reason"] = _DEPRECATION_REASON
+    return []
 
 # ==================== ROOT ROUTE ====================
 

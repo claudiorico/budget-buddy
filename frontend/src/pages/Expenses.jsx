@@ -9,16 +9,21 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { toast } from "sonner";
-import { apiGet, apiPost, apiPut, apiDelete, apiUpload } from "../lib/api";
+import { apiGet, apiPost, apiPut, apiDelete } from "../lib/api";
+import { useVault } from "../contexts/VaultContext";
+import { encryptExpenseFields, decryptExpenses, decryptExpense } from "../lib/crypto";
+import { parseCSVFile } from "../lib/csvParser";
 import { Plus, Upload, MoreVertical, Pencil, Trash2, Search, X } from "lucide-react";
 
 export default function Expenses() {
+  const { dek, dekVersion } = useVault();
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [expenseToDelete, setExpenseToDelete] = useState(null);
   const [selectedExpense, setSelectedExpense] = useState(null);
@@ -38,26 +43,42 @@ export default function Expenses() {
   ];
 
   const fetchData = useCallback(async () => {
+    if (!dek) return;
     setLoading(true);
     try {
       let url = `/expenses?year=${filterYear}`;
       if (filterMonth && filterMonth !== "all") url += `&month=${filterMonth}`;
       if (filterCategory && filterCategory !== "all") url += `&category_id=${filterCategory}`;
       const [expensesRes, categoriesRes] = await Promise.all([apiGet(url), apiGet("/categories")]);
-      if (expensesRes.ok) setExpenses(await expensesRes.json());
+      if (expensesRes.ok) {
+        const raw = await expensesRes.json();
+        setExpenses(await decryptExpenses(dek, raw));
+      }
       if (categoriesRes.ok) setCategories(await categoriesRes.json());
     } catch (error) { toast.error("Erro ao carregar dados"); }
     finally { setLoading(false); }
-  }, [filterYear, filterMonth, filterCategory]);
+  }, [filterYear, filterMonth, filterCategory, dekVersion]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const response = await apiPost("/expenses", { ...formData, value_usd: parseFloat(formData.value_usd) || 0, value_brl: parseFloat(formData.value_brl) || 0, category_id: formData.category_id || null });
-      if (response.ok) { toast.success("Gasto adicionado!"); setIsAddDialogOpen(false); resetForm(); fetchData(); }
-      else { toast.error("Erro ao adicionar gasto"); }
+      const encFields = await encryptExpenseFields(dek, {
+        description: formData.description,
+        value_usd: parseFloat(formData.value_usd) || 0,
+        value_brl: parseFloat(formData.value_brl) || 0,
+      });
+      const payload = { date: formData.date, category_id: formData.category_id || null, ...encFields };
+      const response = await apiPost("/expenses", payload);
+      if (response.ok) {
+        const raw = await response.json();
+        const decrypted = await decryptExpense(dek, raw);
+        setExpenses(prev => [decrypted, ...prev]);
+        toast.success("Gasto adicionado!");
+        setIsAddDialogOpen(false);
+        resetForm();
+      } else { toast.error("Erro ao adicionar gasto"); }
     } catch (error) { toast.error("Erro ao adicionar gasto"); }
   };
 
@@ -75,17 +96,33 @@ export default function Expenses() {
     e.preventDefault();
     if (!selectedExpense) return;
     try {
-      const response = await apiPut(`/expenses/${selectedExpense.expense_id}`, { ...formData, value_usd: parseFloat(formData.value_usd) || 0, value_brl: parseFloat(formData.value_brl) || 0, category_id: formData.category_id || null });
-      if (response.ok) { toast.success("Gasto atualizado!"); setIsEditDialogOpen(false); resetForm(); fetchData(); }
-      else { toast.error("Erro ao atualizar gasto"); }
+      const encFields = await encryptExpenseFields(dek, {
+        description: formData.description,
+        value_usd: parseFloat(formData.value_usd) || 0,
+        value_brl: parseFloat(formData.value_brl) || 0,
+      });
+      const payload = { date: formData.date, category_id: formData.category_id || null, ...encFields };
+      const response = await apiPut(`/expenses/${selectedExpense.expense_id}`, payload);
+      if (response.ok) {
+        const raw = await response.json();
+        const decrypted = await decryptExpense(dek, raw);
+        setExpenses(prev => prev.map(e => e.expense_id === decrypted.expense_id ? decrypted : e));
+        toast.success("Gasto atualizado!");
+        setIsEditDialogOpen(false);
+        resetForm();
+      } else { toast.error("Erro ao atualizar gasto"); }
     } catch (error) { toast.error("Erro ao atualizar gasto"); }
   };
 
   const handleDelete = async (expenseId) => {
     try {
       const response = await apiDelete(`/expenses/${expenseId}`);
-      if (response.ok) { toast.success("Gasto excluído!"); setExpenses(expenses.filter(e => e.expense_id !== expenseId)); setIsDeleteDialogOpen(false); setExpenseToDelete(null); }
-      else { toast.error("Erro ao excluir gasto"); }
+      if (response.ok) {
+        toast.success("Gasto excluído!");
+        setExpenses(expenses.filter(e => e.expense_id !== expenseId));
+        setIsDeleteDialogOpen(false);
+        setExpenseToDelete(null);
+      } else { toast.error("Erro ao excluir gasto"); }
     } catch (error) { toast.error("Erro ao excluir gasto"); }
   };
 
@@ -93,22 +130,40 @@ export default function Expenses() {
     e.preventDefault();
     const file = e.target.elements.csvFile.files[0];
     if (!file) return;
+    setImportLoading(true);
     try {
-      const response = await apiUpload("/expenses/import", file);
-      const result = await response.json();
-      if (response.ok) { toast.success(`${result.imported} gastos importados!`); if (result.errors.length > 0) toast.warning(`${result.total_errors} erros`); setIsImportDialogOpen(false); fetchData(); }
-      else { toast.error(result.detail || "Erro ao importar"); }
-    } catch (error) { toast.error("Erro ao importar"); }
+      const { rows, skipped, errors } = await parseCSVFile(file);
+      let imported = 0;
+      for (const row of rows) {
+        const encFields = await encryptExpenseFields(dek, {
+          description: row.description,
+          value_usd: row.value_usd,
+          value_brl: row.value_brl,
+        });
+        const res = await apiPost("/expenses", { date: row.date, category_id: null, ...encFields });
+        if (res.ok) imported++;
+      }
+      toast.success(`${imported} gastos importados!`);
+      if (skipped > 0) toast.info(`${skipped} linhas ignoradas`);
+      if (errors.length > 0) toast.warning(`${errors.length} erros encontrados`);
+      setIsImportDialogOpen(false);
+      fetchData();
+    } catch (error) { toast.error("Erro ao importar CSV"); }
+    finally { setImportLoading(false); }
   };
 
-  const openEditDialog = (expense) => { setSelectedExpense(expense); setFormData({ date: expense.date, description: expense.description, value_usd: expense.value_usd.toString(), value_brl: expense.value_brl.toString(), category_id: expense.category_id || "" }); setIsEditDialogOpen(true); };
+  const openEditDialog = (expense) => {
+    setSelectedExpense(expense);
+    setFormData({ date: expense.date, description: expense.description || "", value_usd: (expense.value_usd || 0).toString(), value_brl: (expense.value_brl || 0).toString(), category_id: expense.category_id || "" });
+    setIsEditDialogOpen(true);
+  };
   const openDeleteDialog = (expense) => { setExpenseToDelete(expense); setIsDeleteDialogOpen(true); };
   const resetForm = () => { setFormData({ date: new Date().toISOString().split("T")[0], description: "", value_usd: "", value_brl: "", category_id: "" }); setSelectedExpense(null); };
   const getCategoryName = (categoryId) => categories.find((c) => c.category_id === categoryId)?.name || "Sem categoria";
   const getCategoryColor = (categoryId) => categories.find((c) => c.category_id === categoryId)?.color || "#64748B";
   const formatCurrency = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value || 0);
   const formatDate = (dateStr) => { const [year, month, day] = dateStr.split("-"); return `${day}/${month}/${year}`; };
-  const filteredExpenses = expenses.filter((expense) => expense.description.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredExpenses = expenses.filter((expense) => (expense.description || "").toLowerCase().includes(searchTerm.toLowerCase()));
   const clearFilters = () => { setSearchTerm(""); setFilterMonth("all"); setFilterYear(new Date().getFullYear().toString()); setFilterCategory("all"); };
 
   return (
@@ -122,7 +177,7 @@ export default function Expenses() {
               <DialogHeader><DialogTitle>Importar Extrato CSV</DialogTitle></DialogHeader>
               <form onSubmit={handleImport} className="space-y-4">
                 <div className="space-y-2"><Label>Arquivo CSV</Label><Input type="file" name="csvFile" accept=".csv" /><p className="text-xs text-muted-foreground">Colunas: Data;Descricao;ValorDolar;ValorReal</p></div>
-                <DialogFooter><Button type="submit">Importar</Button></DialogFooter>
+                <DialogFooter><Button type="submit" disabled={importLoading}>{importLoading ? "Importando..." : "Importar"}</Button></DialogFooter>
               </form>
             </DialogContent>
           </Dialog>
@@ -182,7 +237,7 @@ export default function Expenses() {
                         <SelectContent><SelectItem value="none"><div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-gray-400" />Sem categoria</div></SelectItem>{categories.map((cat) => (<SelectItem key={cat.category_id} value={cat.category_id}><div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />{cat.name}</div></SelectItem>))}</SelectContent>
                       </Select>
                     </TableCell>
-                    <TableCell className="text-right font-mono">${expense.value_usd.toFixed(2)}</TableCell>
+                    <TableCell className="text-right font-mono">${(expense.value_usd || 0).toFixed(2)}</TableCell>
                     <TableCell className="text-right font-mono font-medium">{formatCurrency(expense.value_brl)}</TableCell>
                     <TableCell>
                       <DropdownMenu>

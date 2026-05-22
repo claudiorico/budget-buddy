@@ -50,6 +50,13 @@ export const apiPut = (endpoint, data) =>
     body: JSON.stringify(data),
   });
 
+// PATCH request
+export const apiPatch = (endpoint, data) =>
+  apiCall(endpoint, {
+    method: 'PATCH',
+    body: data !== undefined ? JSON.stringify(data) : undefined,
+  });
+
 // DELETE request
 export const apiDelete = (endpoint) =>
   apiCall(endpoint, { method: 'DELETE' });
