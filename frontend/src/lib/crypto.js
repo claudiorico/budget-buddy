@@ -138,22 +138,11 @@ export async function decryptExpenses(dekBits, expenses) {
 
 // --- BIP-39 Mnemonic ---
 
-export async function generateMnemonicAsync() {
-  const entropy = crypto.getRandomValues(new Uint8Array(16)); // 128 bits
-  const hashBuf = await crypto.subtle.digest('SHA-256', entropy);
-  const checkByte = new Uint8Array(hashBuf)[0];
-
-  // Build 132-bit value: 128 bits entropy + top 4 bits of hash as checksum
-  let bits = 0n;
-  for (const byte of entropy) bits = (bits << 8n) | BigInt(byte);
-  bits = (bits << 4n) | BigInt(checkByte >> 4);
-
-  const words = [];
-  for (let i = 11; i >= 0; i--) {
-    const index = Number((bits >> BigInt(i * 11)) & 0x7FFn);
-    words.push(WORDLIST[index]);
-  }
-  return { mnemonic: words.join(' ') };
+export function generateMnemonicAsync() {
+  // 12 random 16-bit values — far more entropy than needed for wordlist selection
+  const randomValues = crypto.getRandomValues(new Uint16Array(12));
+  const words = Array.from(randomValues, v => WORDLIST[v % WORDLIST.length]);
+  return Promise.resolve({ mnemonic: words.join(' ') });
 }
 
 export function validateMnemonic(mnemonic) {
