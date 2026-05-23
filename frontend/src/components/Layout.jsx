@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
 import { useAuth } from "../contexts/AuthContext";
-import { CreditCard, LayoutDashboard, Receipt, Tag, Target, Menu, LogOut, Sun, Moon, User } from "lucide-react";
+import { CreditCard, LayoutDashboard, Receipt, Tag, Target, Menu, LogOut, Sun, Moon, User, Settings } from "lucide-react";
 
 const NAV_ITEMS = [
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -177,6 +177,13 @@ export default function Layout({ children, user }) {
               )}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/profile" className="flex items-center cursor-pointer">
+                <Settings className="h-4 w-4 mr-2" />
+                Perfil e Segurança
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout} className="text-destructive">
               <LogOut className="h-4 w-4 mr-2" />
               Sair
@@ -212,6 +219,13 @@ export default function Layout({ children, user }) {
               <DropdownMenuItem disabled>
                 <User className="h-4 w-4 mr-2" />
                 {user?.email}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link to="/profile" className="flex items-center cursor-pointer">
+                  <Settings className="h-4 w-4 mr-2" />
+                  Perfil e Segurança
+                </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={handleLogout} className="text-destructive">

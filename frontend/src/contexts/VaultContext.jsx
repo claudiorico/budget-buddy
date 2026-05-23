@@ -140,6 +140,33 @@ export const VaultProvider = ({ children }) => {
     }
   }, [vaultDoc, user]);
 
+  const regenerateRecoveryKey = useCallback(async (password) => {
+    if (!vaultDoc || !user) return null;
+    // Re-derive masterKey to unwrap DEK — confirms password is correct
+    const saltBuf = base64ToBuffer(vaultDoc.salt);
+    const masterKeyBits = await deriveMasterKey(password, user.user_id, saltBuf);
+    const authVerifier = await deriveAuthVerifier(masterKeyBits);
+    if (authVerifier !== vaultDoc.auth_verifier) return null;
+    const encKeyBits = await deriveSubKey(masterKeyBits, 'encrypt');
+    const dek = await unwrapDEK(encKeyBits, vaultDoc.wrapped_dek);
+
+    // Generate new mnemonic and wrap DEK with it
+    const { mnemonic } = await generateMnemonicAsync();
+    const newRecoverySaltB64 = generateSalt(32);
+    const newRecoverySaltBuf = base64ToBuffer(newRecoverySaltB64);
+    const newRecoveryKeyBits = await deriveRecoveryKey(mnemonic, user.user_id, newRecoverySaltBuf);
+    const newWrappedDekRecovery = await wrapDEK(newRecoveryKeyBits, dek);
+
+    const res = await apiPut('/vault/recovery-key', {
+      new_recovery_salt: newRecoverySaltB64,
+      new_wrapped_dek_recovery: newWrappedDekRecovery,
+    });
+    if (!res.ok) return null;
+    const doc = await res.json();
+    setVaultDoc(doc);
+    return mnemonic;
+  }, [vaultDoc, user]);
+
   const markMigrationDone = useCallback(async () => {
     await apiPatch('/vault/migration-done');
     setVaultDoc(prev => prev ? { ...prev, migration_done: true } : prev);
@@ -156,6 +183,7 @@ export const VaultProvider = ({ children }) => {
       unlockVault,
       lockVault,
       recoverVault,
+      regenerateRecoveryKey,
       markMigrationDone,
     }}>
       {children}

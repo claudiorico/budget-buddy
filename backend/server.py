@@ -152,6 +152,10 @@ class VaultSetupRequest(BaseModel):
     recovery_salt: str
     wrapped_dek_recovery: str
 
+class VaultRegenerateRecoveryRequest(BaseModel):
+    new_recovery_salt: str
+    new_wrapped_dek_recovery: str
+
 class VaultRecoverRequest(BaseModel):
     new_salt: str
     new_auth_verifier: str
@@ -307,6 +311,22 @@ async def vault_recover(data: VaultRecoverRequest, user: User = Depends(get_curr
             "salt": data.new_salt,
             "auth_verifier": data.new_auth_verifier,
             "wrapped_dek": data.new_wrapped_dek
+        }}
+    )
+    updated = await db.vault_keys.find_one({"user_id": user.user_id}, {"_id": 0})
+    return updated
+
+@api_router.put("/vault/recovery-key")
+async def regenerate_recovery_key(data: VaultRegenerateRecoveryRequest, user: User = Depends(get_current_user)):
+    """Replace recovery key wrap — called when user regenerates the 12-word mnemonic"""
+    existing = await db.vault_keys.find_one({"user_id": user.user_id})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Vault not found")
+    await db.vault_keys.update_one(
+        {"user_id": user.user_id},
+        {"$set": {
+            "recovery_salt": data.new_recovery_salt,
+            "wrapped_dek_recovery": data.new_wrapped_dek_recovery,
         }}
     )
     updated = await db.vault_keys.find_one({"user_id": user.user_id}, {"_id": 0})

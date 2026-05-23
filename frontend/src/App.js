@@ -10,6 +10,7 @@ import Goals from "./pages/Goals";
 import VaultSetup from "./pages/VaultSetup";
 import VaultUnlock from "./pages/VaultUnlock";
 import VaultMigrate from "./pages/VaultMigrate";
+import Profile from "./pages/Profile";
 import Layout from "./components/Layout";
 import "./App.css";
 
@@ -64,6 +65,7 @@ function AppRouter() {
       <Route path="/expenses" element={<VaultRoute><Expenses /></VaultRoute>} />
       <Route path="/categories" element={<VaultRoute><Categories /></VaultRoute>} />
       <Route path="/goals" element={<VaultRoute><Goals /></VaultRoute>} />
+      <Route path="/profile" element={<VaultRoute><Profile /></VaultRoute>} />
 
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
