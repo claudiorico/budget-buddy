@@ -33,8 +33,9 @@ const VaultRoute = ({ children }) => {
   const { user, loading: authLoading } = useAuth();
   const { vaultStatus } = useVault();
 
-  if (authLoading || vaultStatus === 'loading') return <LoadingScreen />;
+  if (authLoading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
+  if (vaultStatus === 'loading') return <LoadingScreen />;
   if (vaultStatus === 'not_setup') return <Navigate to="/vault/setup" replace />;
   if (vaultStatus === 'locked') return <Navigate to="/vault/unlock" replace />;
   return <Layout user={user}>{children}</Layout>;
@@ -45,7 +46,8 @@ const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const { vaultStatus } = useVault();
 
-  if (loading || vaultStatus === 'loading') return <LoadingScreen />;
+  if (loading) return <LoadingScreen />;
+  if (user && vaultStatus === 'loading') return <LoadingScreen />;
   if (user && vaultStatus === 'unlocked') return <Navigate to="/dashboard" replace />;
   return children;
 };
