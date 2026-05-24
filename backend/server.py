@@ -47,16 +47,10 @@ if not firebase_admin._apps:
 # Create the main app
 app = FastAPI()
 
-cors_origins = os.environ.get('CORS_ORIGINS', '*').split(',')
-
-print("CORS_ORIGINS:", cors_origins)
-
-# When credentials are included, cannot use wildcard origin
-if cors_origins == ['*']:
-    cors_origins = [
-        "http://localhost:3000",
-        "https://budget-buddy-3944.preview.emergentagent.com"
-    ]
+_raw_origins = os.environ.get('CORS_ORIGINS', '')
+cors_origins = [o.strip() for o in _raw_origins.split(',') if o.strip()] or [
+    "http://localhost:3000",
+]
 
 app.add_middleware(
     CORSMiddleware,
