@@ -3,9 +3,40 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#000000" />
-        <meta name="description" content="Budget Buddy — controle seus gastos com segurança" />
-        <title>Budget Buddy</title>
+
+        <!-- PWA / App -->
+        <meta name="theme-color" content="#2563EB" />
+        <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+        <link rel="icon" href="%PUBLIC_URL%/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="%PUBLIC_URL%/icon-192.png" />
+
+        <!-- Primary meta -->
+        <title>Gestão Financeira — Controle seus gastos com privacidade</title>
+        <meta name="description" content="Controle seus gastos pessoais com criptografia AES-256 local. Backup automático no Google Drive. Seus dados nunca saem do seu controle. Gratuito e sem banco de dados." />
+        <meta name="keywords" content="controle de gastos, finanças pessoais, orçamento, metas financeiras, criptografia, privacidade, google drive, app financeiro" />
+        <meta name="robots" content="index, follow" />
+        <meta name="author" content="Gestão Financeira" />
+
+        <!-- Open Graph -->
+        <meta property="og:title" content="Gestão Financeira — Controle seus gastos com privacidade" />
+        <meta property="og:description" content="Controle seus gastos com criptografia AES-256 local e backup no Google Drive. Seus dados ficam só com você." />
+        <meta property="og:type" content="website" />
+        <meta property="og:locale" content="pt_BR" />
+        <meta property="og:site_name" content="Gestão Financeira" />
+
+        <!-- Twitter Card -->
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Gestão Financeira — Controle seus gastos com privacidade" />
+        <meta name="twitter:description" content="Controle seus gastos com criptografia AES-256 local e backup no Google Drive." />
+
+        <!-- Mobile / iOS -->
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="Gestão Financeira" />
+
+        <!-- Google Identity Services -->
+        <script src="https://accounts.google.com/gsi/client" async defer></script>
     </head>
     <body>
         <noscript>Você precisa habilitar o JavaScript para usar este aplicativo.</noscript>

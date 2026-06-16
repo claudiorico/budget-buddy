@@ -1,107 +1,113 @@
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from './AuthContext';
-import { apiGet, apiPost, apiPut, apiPatch } from '../lib/api';
+import * as drive from '../lib/drive';
 import {
   deriveMasterKey, deriveSubKey, deriveRecoveryKey,
   deriveAuthVerifier, generateDEK, wrapDEK, unwrapDEK,
-  generateSalt, generateMnemonicAsync, base64ToBuffer, bufferToBase64
+  generateSalt, generateMnemonicAsync, base64ToBuffer,
+  validateMnemonic,
 } from '../lib/crypto';
 
 const VaultContext = createContext(null);
 
 export const useVault = () => {
   const ctx = useContext(VaultContext);
-  if (!ctx) throw new Error('useVault must be used inside VaultProvider');
+  if (!ctx) throw new Error('useVault must be inside VaultProvider');
   return ctx;
 };
 
 export const VaultProvider = ({ children }) => {
-  const { user } = useAuth();
-  const [vaultStatus, setVaultStatus] = useState('loading');
+  const { user, getAccessToken } = useAuth();
+  const [status, setStatus] = useState('loading');
   const [vaultDoc, setVaultDoc] = useState(null);
   // DEK lives only in a ref — never in state, localStorage, or sessionStorage
   const dekRef = useRef(null);
-  // Version counter forces consumers to re-render when DEK changes
   const [dekVersion, setDekVersion] = useState(0);
+
+  const bumpDek = () => setDekVersion(v => v + 1);
 
   const lockVault = useCallback(() => {
     dekRef.current = null;
-    setDekVersion(v => v + 1);
-    setVaultStatus(prev => (prev === 'unlocked' ? 'locked' : prev));
+    bumpDek();
+    setStatus(prev => (prev === 'unlocked' ? 'locked' : prev));
   }, []);
 
-  // Fetch vault status whenever the authenticated user changes
+  // On user change: check Drive for vault.json
   useEffect(() => {
     if (!user) {
       dekRef.current = null;
-      setDekVersion(v => v + 1);
-      setVaultStatus('loading');
+      bumpDek();
+      setStatus('loading');
       setVaultDoc(null);
       return;
     }
     (async () => {
-      setVaultStatus('loading');
+      setStatus('loading');
       try {
-        const res = await apiGet('/vault/key');
-        if (res.status === 404) {
-          setVaultStatus('not_setup');
-        } else if (res.ok) {
-          const doc = await res.json();
+        const token = await getAccessToken();
+        try { await drive.syncFileIds(token); } catch { /* ignore */ }
+        const doc = await drive.readFile(token, 'vault.json');
+        if (doc) {
           setVaultDoc(doc);
-          setVaultStatus('locked');
+          setStatus('locked');
         } else {
-          setVaultStatus('locked');
+          setStatus('setup_needed');
         }
       } catch {
-        setVaultStatus('locked');
+        setStatus(vaultDoc ? 'locked' : 'setup_needed');
       }
     })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   const setupVault = useCallback(async (password) => {
+    if (!user) throw new Error('Not authenticated');
+
     const saltB64 = generateSalt(32);
     const recoverySaltB64 = generateSalt(32);
     const saltBuf = base64ToBuffer(saltB64);
     const recoverySaltBuf = base64ToBuffer(recoverySaltB64);
 
-    const masterKeyBits = await deriveMasterKey(password, user.user_id, saltBuf);
+    const masterKeyBits = await deriveMasterKey(password, user.id, saltBuf);
     const encKeyBits = await deriveSubKey(masterKeyBits, 'encrypt');
     const authVerifier = await deriveAuthVerifier(masterKeyBits);
     const dek = await generateDEK();
     const wrappedDek = await wrapDEK(encKeyBits, dek);
     const { mnemonic } = await generateMnemonicAsync();
-    const recoveryKeyBits = await deriveRecoveryKey(mnemonic, user.user_id, recoverySaltBuf);
+    const recoveryKeyBits = await deriveRecoveryKey(mnemonic, user.id, recoverySaltBuf);
     const wrappedDekRecovery = await wrapDEK(recoveryKeyBits, dek);
 
-    const res = await apiPost('/vault/setup', {
+    const doc = {
       salt: saltB64,
       auth_verifier: authVerifier,
       wrapped_dek: wrappedDek,
       recovery_salt: recoverySaltB64,
       wrapped_dek_recovery: wrappedDekRecovery,
-    });
-    if (!res.ok) throw new Error('Vault setup failed');
+      created_at: new Date().toISOString(),
+    };
 
-    const doc = await res.json();
+    const token = await getAccessToken();
+    await drive.writeFile(token, 'vault.json', doc);
+
     dekRef.current = dek;
-    setDekVersion(v => v + 1);
+    bumpDek();
     setVaultDoc(doc);
-    setVaultStatus('unlocked');
+    setStatus('unlocked');
     return mnemonic;
-  }, [user]);
+  }, [user, getAccessToken]);
 
   const unlockVault = useCallback(async (password) => {
-    if (!vaultDoc) return false;
+    if (!vaultDoc || !user) return false;
     try {
       const saltBuf = base64ToBuffer(vaultDoc.salt);
-      const masterKeyBits = await deriveMasterKey(password, user.user_id, saltBuf);
+      const masterKeyBits = await deriveMasterKey(password, user.id, saltBuf);
       const authVerifier = await deriveAuthVerifier(masterKeyBits);
       if (authVerifier !== vaultDoc.auth_verifier) return false;
       const encKeyBits = await deriveSubKey(masterKeyBits, 'encrypt');
       const dek = await unwrapDEK(encKeyBits, vaultDoc.wrapped_dek);
       dekRef.current = dek;
-      setDekVersion(v => v + 1);
-      setVaultStatus('unlocked');
+      bumpDek();
+      setStatus('unlocked');
       return true;
     } catch {
       return false;
@@ -109,74 +115,80 @@ export const VaultProvider = ({ children }) => {
   }, [vaultDoc, user]);
 
   const recoverVault = useCallback(async (mnemonic, newPassword) => {
-    if (!vaultDoc) return false;
+    if (!vaultDoc || !user) return false;
     try {
+      const normalized = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (await validateMnemonic(normalized)) return false;
+
       const recoverySaltBuf = base64ToBuffer(vaultDoc.recovery_salt);
-      const recoveryKeyBits = await deriveRecoveryKey(mnemonic, user.user_id, recoverySaltBuf);
+      const recoveryKeyBits = await deriveRecoveryKey(normalized, user.id, recoverySaltBuf);
       const dek = await unwrapDEK(recoveryKeyBits, vaultDoc.wrapped_dek_recovery);
 
       const newSaltB64 = generateSalt(32);
       const newSaltBuf = base64ToBuffer(newSaltB64);
-      const newMasterKey = await deriveMasterKey(newPassword, user.user_id, newSaltBuf);
+      const newMasterKey = await deriveMasterKey(newPassword, user.id, newSaltBuf);
       const newEncKey = await deriveSubKey(newMasterKey, 'encrypt');
       const newAuthVerifier = await deriveAuthVerifier(newMasterKey);
       const newWrappedDek = await wrapDEK(newEncKey, dek);
 
-      const res = await apiPut('/vault/recover', {
-        new_salt: newSaltB64,
-        new_auth_verifier: newAuthVerifier,
-        new_wrapped_dek: newWrappedDek,
-      });
-      if (!res.ok) return false;
+      const updatedDoc = {
+        ...vaultDoc,
+        salt: newSaltB64,
+        auth_verifier: newAuthVerifier,
+        wrapped_dek: newWrappedDek,
+      };
 
-      const doc = await res.json();
+      const token = await getAccessToken();
+      await drive.writeFile(token, 'vault.json', updatedDoc);
+
       dekRef.current = dek;
-      setDekVersion(v => v + 1);
-      setVaultDoc(doc);
-      setVaultStatus('unlocked');
+      bumpDek();
+      setVaultDoc(updatedDoc);
+      setStatus('unlocked');
       return true;
     } catch {
       return false;
     }
-  }, [vaultDoc, user]);
+  }, [vaultDoc, user, getAccessToken]);
 
   const regenerateRecoveryKey = useCallback(async (password) => {
     if (!vaultDoc || !user) return null;
-    // Re-derive masterKey to unwrap DEK — confirms password is correct
-    const saltBuf = base64ToBuffer(vaultDoc.salt);
-    const masterKeyBits = await deriveMasterKey(password, user.user_id, saltBuf);
-    const authVerifier = await deriveAuthVerifier(masterKeyBits);
-    if (authVerifier !== vaultDoc.auth_verifier) return null;
-    const encKeyBits = await deriveSubKey(masterKeyBits, 'encrypt');
-    const dek = await unwrapDEK(encKeyBits, vaultDoc.wrapped_dek);
+    try {
+      const saltBuf = base64ToBuffer(vaultDoc.salt);
+      const masterKeyBits = await deriveMasterKey(password, user.id, saltBuf);
+      const authVerifier = await deriveAuthVerifier(masterKeyBits);
+      if (authVerifier !== vaultDoc.auth_verifier) return null;
 
-    // Generate new mnemonic and wrap DEK with it
-    const { mnemonic } = await generateMnemonicAsync();
-    const newRecoverySaltB64 = generateSalt(32);
-    const newRecoverySaltBuf = base64ToBuffer(newRecoverySaltB64);
-    const newRecoveryKeyBits = await deriveRecoveryKey(mnemonic, user.user_id, newRecoverySaltBuf);
-    const newWrappedDekRecovery = await wrapDEK(newRecoveryKeyBits, dek);
+      const encKeyBits = await deriveSubKey(masterKeyBits, 'encrypt');
+      const dek = await unwrapDEK(encKeyBits, vaultDoc.wrapped_dek);
 
-    const res = await apiPut('/vault/recovery-key', {
-      new_recovery_salt: newRecoverySaltB64,
-      new_wrapped_dek_recovery: newWrappedDekRecovery,
-    });
-    if (!res.ok) return null;
-    const doc = await res.json();
-    setVaultDoc(doc);
-    return mnemonic;
-  }, [vaultDoc, user]);
+      const { mnemonic } = await generateMnemonicAsync();
+      const newRecoverySaltB64 = generateSalt(32);
+      const newRecoverySaltBuf = base64ToBuffer(newRecoverySaltB64);
+      const newRecoveryKeyBits = await deriveRecoveryKey(mnemonic, user.id, newRecoverySaltBuf);
+      const newWrappedDekRecovery = await wrapDEK(newRecoveryKeyBits, dek);
 
-  const markMigrationDone = useCallback(async () => {
-    await apiPatch('/vault/migration-done');
-    setVaultDoc(prev => prev ? { ...prev, migration_done: true } : prev);
-  }, []);
+      const updatedDoc = {
+        ...vaultDoc,
+        recovery_salt: newRecoverySaltB64,
+        wrapped_dek_recovery: newWrappedDekRecovery,
+      };
+
+      const token = await getAccessToken();
+      await drive.writeFile(token, 'vault.json', updatedDoc);
+      setVaultDoc(updatedDoc);
+      return mnemonic;
+    } catch {
+      return null;
+    }
+  }, [vaultDoc, user, getAccessToken]);
 
   return (
     <VaultContext.Provider value={{
-      vaultStatus,
+      status,
+      // Legacy alias so App.js and pages that still read vaultStatus keep working
+      vaultStatus: status,
       vaultDoc,
-      // dekVersion dependency forces re-render when DEK changes
       dek: dekRef.current,
       dekVersion,
       setupVault,
@@ -184,7 +196,6 @@ export const VaultProvider = ({ children }) => {
       lockVault,
       recoverVault,
       regenerateRecoveryKey,
-      markMigrationDone,
     }}>
       {children}
     </VaultContext.Provider>

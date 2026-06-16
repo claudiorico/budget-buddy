@@ -136,20 +136,49 @@ export async function decryptExpenses(dekBits, expenses) {
   return Promise.all(expenses.map(e => decryptExpense(dekBits, e)));
 }
 
-// --- BIP-39 Mnemonic ---
+// --- BIP-39 Mnemonic (identical implementation to Android lib/crypto.ts) ---
 
-export function generateMnemonicAsync() {
-  // 12 random 16-bit values — far more entropy than needed for wordlist selection
-  const randomValues = crypto.getRandomValues(new Uint16Array(12));
-  const words = Array.from(randomValues, v => WORDLIST[v % WORDLIST.length]);
-  return Promise.resolve({ mnemonic: words.join(' ') });
+function bytesToBits(bytes) {
+  return Array.from(bytes, byte => byte.toString(2).padStart(8, '0')).join('');
 }
 
-export function validateMnemonic(mnemonic) {
+async function entropyToMnemonic(entropy) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', entropy));
+  const entropyBits = bytesToBits(entropy);
+  const checksumLength = (entropy.length * 8) / 32;
+  const checksumBits = bytesToBits(hash).slice(0, checksumLength);
+  const bits = entropyBits + checksumBits;
+  const words = [];
+  for (let i = 0; i < bits.length; i += 11) {
+    words.push(WORDLIST[parseInt(bits.slice(i, i + 11), 2)]);
+  }
+  return words.join(' ');
+}
+
+export async function generateMnemonicAsync() {
+  const entropy = crypto.getRandomValues(new Uint8Array(16));
+  const mnemonic = await entropyToMnemonic(entropy);
+  return { mnemonic };
+}
+
+export async function validateMnemonic(mnemonic) {
   const words = mnemonic.trim().toLowerCase().split(/\s+/);
   if (words.length !== 12) return 'Deve conter exatamente 12 palavras';
-  for (const word of words) {
-    if (!WORDLIST.includes(word)) return `"${word}" não é uma palavra BIP-39 válida`;
+  const bits = words.map(word => {
+    const index = WORDLIST.indexOf(word);
+    if (index === -1) return null;
+    return index.toString(2).padStart(11, '0');
+  });
+  if (bits.some(b => b === null)) return 'Contém palavra(s) BIP-39 inválida(s)';
+  const joinedBits = bits.join('');
+  const entropyBits = joinedBits.slice(0, 128);
+  const checksumBits = joinedBits.slice(128);
+  const entropy = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) {
+    entropy[i] = parseInt(entropyBits.slice(i * 8, i * 8 + 8), 2);
   }
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', entropy));
+  const expectedChecksum = bytesToBits(hash).slice(0, 4);
+  if (checksumBits !== expectedChecksum) return 'Checksum BIP-39 inválido';
   return null;
 }

@@ -7,10 +7,8 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { toast } from 'sonner';
-import { ShieldCheck, Copy, Check, KeyRound, AlertTriangle, Heart, Coffee } from 'lucide-react';
-
-// Troque pelo seu username do Ko-fi quando criar a conta
-const KOFI_URL = 'https://ko-fi.com/budgetbuddyapp';
+import { ShieldCheck, Copy, Check, KeyRound, AlertTriangle, Heart } from 'lucide-react';
+import { DonationDialog } from '../components/DonationDialog';
 
 const REGEN_STEPS = { IDLE: 'idle', CONFIRM_PASSWORD: 'confirm_password', SHOW_MNEMONIC: 'show_mnemonic' };
 
@@ -98,26 +96,26 @@ export default function Profile() {
         <CardContent className="pt-6">
           <div className="flex items-start gap-4">
             <div className="p-3 bg-primary/10 rounded-xl shrink-0">
-              <Coffee className="h-6 w-6 text-primary" />
+              <Heart className="h-6 w-6 text-primary" />
             </div>
             <div className="flex-1 space-y-3">
               <div>
-                <h3 className="font-semibold flex items-center gap-1">
+                <h3 className="font-semibold flex items-center gap-2">
                   Apoiar o projeto
                   <Heart className="h-4 w-4 text-rose-500 fill-rose-500" />
                 </h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  O Budget Buddy é gratuito e sem anúncios. Se ele te ajuda a controlar seus gastos, considere apoiar o desenvolvimento.
+                  O app é gratuito e sem anúncios. Se ele te ajuda a controlar seus gastos, considere contribuir via PIX ou Bitcoin.
                 </p>
               </div>
-              <Button
-                variant="outline"
-                className="gap-2 border-primary/30 hover:bg-primary/10"
-                onClick={() => window.open(KOFI_URL, '_blank', 'noopener,noreferrer')}
-              >
-                <Coffee className="h-4 w-4" />
-                Apoiar no Ko-fi
-              </Button>
+              <DonationDialog
+                trigger={
+                  <Button variant="outline" className="gap-2 border-primary/30 hover:bg-primary/10">
+                    <Heart className="h-4 w-4" />
+                    Apoiar o desenvolvedor
+                  </Button>
+                }
+              />
             </div>
           </div>
         </CardContent>

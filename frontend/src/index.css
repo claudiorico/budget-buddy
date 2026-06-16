@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,60 +6,65 @@
 
 @layer base {
     :root {
+        /* Android brand: primary #2563EB (blue-600), brand-purple #3B0764 */
         --background: 210 40% 98%;
         --foreground: 222 47% 11%;
         --card: 0 0% 100%;
         --card-foreground: 222 47% 11%;
         --popover: 0 0% 100%;
         --popover-foreground: 222 47% 11%;
-        --primary: 142 76% 36%;
+        --primary: 221 83% 53%;
         --primary-foreground: 0 0% 100%;
         --secondary: 210 40% 96%;
         --secondary-foreground: 222 47% 11%;
         --muted: 210 40% 96%;
         --muted-foreground: 215 16% 47%;
-        --accent: 210 40% 96%;
-        --accent-foreground: 222 47% 11%;
+        --accent: 272 92% 20%;
+        --accent-foreground: 0 0% 100%;
         --destructive: 0 84% 60%;
         --destructive-foreground: 0 0% 100%;
         --border: 214 32% 91%;
         --input: 214 32% 91%;
-        --ring: 142 76% 36%;
-        --chart-1: 142 76% 36%;
-        --chart-2: 239 84% 67%;
+        --ring: 221 83% 53%;
+        --success: 160 84% 39%;
+        --warning: 38 92% 50%;
+        --chart-1: 221 83% 53%;
+        --chart-2: 160 84% 39%;
         --chart-3: 330 81% 60%;
-        --chart-4: 43 96% 56%;
+        --chart-4: 38 92% 50%;
         --chart-5: 262 83% 58%;
         --chart-6: 215 16% 47%;
-        --radius: 0.5rem;
+        --radius: 0.75rem;
     }
 
     .dark {
-        --background: 240 6% 4%;
+        --background: 222 47% 5%;
         --foreground: 0 0% 98%;
-        --card: 240 5% 7%;
+        --card: 222 47% 8%;
         --card-foreground: 0 0% 98%;
-        --popover: 240 5% 7%;
+        --popover: 222 47% 8%;
         --popover-foreground: 0 0% 98%;
-        --primary: 142 71% 45%;
-        --primary-foreground: 0 0% 0%;
-        --secondary: 240 4% 16%;
+        --primary: 217 91% 60%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 222 20% 16%;
         --secondary-foreground: 0 0% 98%;
-        --muted: 240 4% 16%;
-        --muted-foreground: 240 5% 65%;
-        --accent: 240 4% 16%;
-        --accent-foreground: 0 0% 98%;
-        --destructive: 0 63% 31%;
+        --muted: 222 20% 14%;
+        --muted-foreground: 220 10% 55%;
+        --accent: 272 60% 35%;
+        --accent-foreground: 0 0% 100%;
+        --destructive: 0 63% 40%;
         --destructive-foreground: 0 0% 98%;
-        --border: 240 4% 16%;
-        --input: 240 4% 16%;
-        --ring: 142 71% 45%;
-        --chart-1: 142 71% 45%;
-        --chart-2: 239 84% 67%;
+        --border: 222 20% 16%;
+        --input: 222 20% 16%;
+        --ring: 217 91% 60%;
+        --success: 160 71% 45%;
+        --warning: 38 92% 50%;
+        --chart-1: 217 91% 60%;
+        --chart-2: 160 71% 45%;
         --chart-3: 330 81% 60%;
-        --chart-4: 43 96% 56%;
+        --chart-4: 38 92% 50%;
         --chart-5: 262 83% 58%;
-        --chart-6: 240 5% 65%;
+        --chart-6: 220 10% 55%;
     }
 }
 
@@ -69,10 +74,10 @@
     }
     body {
         @apply bg-background text-foreground;
-        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-family: 'Inter', system-ui, sans-serif;
     }
     h1, h2, h3, h4, h5, h6 {
-        font-family: 'Outfit', sans-serif;
+        font-family: 'Inter', system-ui, sans-serif;
     }
     .font-mono {
         font-family: 'JetBrains Mono', monospace;

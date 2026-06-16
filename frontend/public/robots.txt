@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /privacy
+
+Disallow: /dashboard
+Disallow: /expenses
+Disallow: /categories
+Disallow: /goals
+Disallow: /profile
+Disallow: /vault/
