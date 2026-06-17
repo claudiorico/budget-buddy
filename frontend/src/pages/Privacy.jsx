@@ -22,7 +22,7 @@ export default function Privacy() {
           </Button>
           <div className="flex items-center gap-2">
             <div className="p-1.5 bg-primary rounded-xl">
-              <img src="/favicon.svg" alt="Logo" className="h-5 w-5 brightness-0 invert" />
+              <img src="/logo-mark.svg" alt="Logo" className="h-5 w-5 brightness-0 invert" />
             </div>
             <span className="font-bold">Gestão Financeira</span>
           </div>

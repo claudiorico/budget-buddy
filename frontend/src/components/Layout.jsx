@@ -89,7 +89,7 @@ export default function Layout({ children, user }) {
         className="p-2 rounded-xl"
         style={{ background: "linear-gradient(135deg, #3B0764 0%, #2563EB 100%)" }}
       >
-        <img src="/favicon.svg" alt="Logo" className="h-5 w-5 brightness-0 invert" />
+        <img src="/logo-mark.svg" alt="Logo" className="h-5 w-5 brightness-0 invert" />
       </div>
       <span className="text-lg font-bold tracking-tight">Gestão Financeira</span>
     </div>
@@ -177,7 +177,7 @@ export default function Layout({ children, user }) {
             className="p-1.5 rounded-lg"
             style={{ background: "linear-gradient(135deg, #3B0764 0%, #2563EB 100%)" }}
           >
-            <img src="/favicon.svg" alt="" className="h-4 w-4 brightness-0 invert" />
+            <img src="/logo-mark.svg" alt="" className="h-4 w-4 brightness-0 invert" />
           </div>
           <span className="font-bold text-sm">Gestão Financeira</span>
         </div>
