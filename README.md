@@ -11,56 +11,43 @@ Aplicativo para controle de gastos de cartão de crédito.
 - Metas de gastos por categoria
 - Alertas de limite
 - Detecção automática de gastos recorrentes
+- Sincronização via Google Drive (sem backend próprio)
 - Tema claro/escuro
 
 ## Tech Stack
 
 - **Frontend:** React + Tailwind CSS + Shadcn/UI
-- **Backend:** FastAPI + Python
-- **Banco:** MongoDB
-
-## Deploy na Render
-
-Veja o guia completo em [DEPLOY_RENDER.md](./DEPLOY_RENDER.md)
-
-### Quick Start
-
-1. Faça fork deste repositório
-2. Crie um banco no [MongoDB Atlas](https://mongodb.com/atlas) (gratuito)
-3. Na Render, clique em **New** → **Blueprint**
-4. Conecte este repositório
-5. Configure as variáveis de ambiente:
-   - `MONGO_URL`: Connection string do MongoDB Atlas
-   - `CORS_ORIGINS`: URL do frontend (após deploy)
-   - `REACT_APP_BACKEND_URL`: URL do backend (após deploy)
+- **Autenticação:** Google OAuth (Google Identity Services)
+- **Armazenamento:** Google Drive (appDataFolder) — criptografado de ponta a ponta (AES-256-GCM + PBKDF2)
+- **Sem backend e sem banco de dados:** todo o app é client-side, sincronizado entre web e Android pelo mesmo projeto Google Cloud
 
 ## Desenvolvimento Local
 
 ```bash
-# Backend
-cd backend
-pip install -r requirements.txt
-uvicorn server:app --reload --port 8001
-
-# Frontend
 cd frontend
-yarn install
-yarn start
+npm install
+npm start
 ```
 
 ## Variáveis de Ambiente
 
-### Backend (.env)
+### Frontend (`frontend/.env`)
 ```
-MONGO_URL=mongodb://localhost:27017
-DB_NAME=budgetbuddy
-CORS_ORIGINS=http://localhost:3000
+REACT_APP_GOOGLE_CLIENT_ID=<web-client-id-do-google-cloud>
 ```
 
-### Frontend (.env)
+O Client ID deve pertencer ao mesmo projeto Google Cloud usado pelo app Android, com a origem do deploy web autorizada em "Authorized JavaScript origins".
+
+## Deploy
+
+Build de produção:
+
+```bash
+cd frontend
+npm run build
 ```
-REACT_APP_BACKEND_URL=http://localhost:8001
-```
+
+A aplicação é publicada na [Vercel](https://vercel.com) como site estático (build da pasta `frontend`).
 
 ## Formato CSV para Importação
 
