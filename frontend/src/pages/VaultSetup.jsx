@@ -32,8 +32,14 @@ export default function VaultSetup() {
       const generatedMnemonic = await setupVault(password);
       setMnemonic(generatedMnemonic);
       setStep(STEPS.MNEMONIC);
-    } catch {
-      setError('Erro ao configurar o cofre. Tente novamente.');
+    } catch (error) {
+      if (error?.code === 'VAULT_ALREADY_EXISTS') {
+        setError('Já existe um cofre para esta conta. Atualize a página para desbloqueá-lo.');
+      } else if (error?.code === 'EXPENSE_DATA_WITHOUT_VAULT') {
+        setError('Existem gastos salvos, mas o cofre não foi localizado. Não crie outro cofre; recupere o vault.json original no Google Drive.');
+      } else {
+        setError('Erro ao configurar o cofre. Tente novamente.');
+      }
     } finally {
       setLoading(false);
     }

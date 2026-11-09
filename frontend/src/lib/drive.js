@@ -143,3 +143,8 @@ export async function syncFileIds(token) {
     setCachedId(f.name, f.id);
   }
 }
+
+export async function hasExpenseFiles(token) {
+  const files = await listAppDataFiles(token);
+  return files.some((file) => /^expenses_\d{4}\.json$/.test(file.name));
+}

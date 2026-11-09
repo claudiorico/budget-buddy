@@ -63,6 +63,19 @@ export const VaultProvider = ({ children }) => {
   const setupVault = useCallback(async (password) => {
     if (!user) throw new Error('Not authenticated');
 
+    const token = await getAccessToken();
+    const existingVault = await drive.readFile(token, 'vault.json');
+    if (existingVault) {
+      const error = new Error('Já existe um cofre para esta conta.');
+      error.code = 'VAULT_ALREADY_EXISTS';
+      throw error;
+    }
+    if (await drive.hasExpenseFiles(token)) {
+      const error = new Error('Já existem gastos, mas o cofre não foi localizado.');
+      error.code = 'EXPENSE_DATA_WITHOUT_VAULT';
+      throw error;
+    }
+
     const saltB64 = generateSalt(32);
     const recoverySaltB64 = generateSalt(32);
     const saltBuf = base64ToBuffer(saltB64);
@@ -86,7 +99,6 @@ export const VaultProvider = ({ children }) => {
       created_at: new Date().toISOString(),
     };
 
-    const token = await getAccessToken();
     await drive.writeFile(token, 'vault.json', doc);
 
     dekRef.current = dek;

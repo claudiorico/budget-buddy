@@ -1,5 +1,12 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 
+// CRA does not infer PDF.js's worker automatically. Without this URL the
+// browser rejects every PDF with "No GlobalWorkerOptions.workerSrc specified".
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url,
+).toString();
+
 function stripDiacritics(str) {
   return str.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
