@@ -14,7 +14,7 @@ const FEATURES = [
   { icon: Tag,       title: "Categorias personalizadas",  description: "Organize despesas com categorias e ícones personalizados." },
   { icon: Target,    title: "Metas mensais",              description: "Defina limites por categoria e acompanhe seu orçamento." },
   { icon: RefreshCw, title: "Sync Google Drive",          description: "Backup criptografado automático no seu Google Drive." },
-  { icon: FileText,  title: "Importação CSV",             description: "Importe extratos do banco e categorize seus gastos." },
+  { icon: FileText,  title: "Importação de PDF",          description: "Importe extratos em PDF e categorize seus gastos." },
   { icon: ShieldCheck, title: "Zero-knowledge",           description: "Seus dados nunca passam por servidores externos." },
 ];
 

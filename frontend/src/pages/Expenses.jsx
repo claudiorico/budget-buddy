@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 import { toast } from "sonner";
 import { useData } from "../contexts/DataContext";
-import { parseCSVFile } from "../lib/csvParser";
+import { parsePDFFile } from "../lib/pdfParser";
 import { Plus, Upload, MoreVertical, Pencil, Trash2, Search, X } from "lucide-react";
 
 const months = [
@@ -106,11 +106,11 @@ export default function Expenses() {
 
   const handleImport = async (e) => {
     e.preventDefault();
-    const file = e.target.elements.csvFile.files[0];
+    const file = e.target.elements.pdfFile.files[0];
     if (!file) return;
     setImportLoading(true);
     try {
-      const { rows, skipped, errors } = await parseCSVFile(file);
+      const { rows, skipped, errors } = await parsePDFFile(file);
       let imported = 0;
       for (const row of rows) {
         try {
@@ -122,7 +122,7 @@ export default function Expenses() {
       if (skipped > 0) toast.info(`${skipped} linhas ignoradas`);
       if (errors.length > 0) toast.warning(`${errors.length} erros encontrados`);
       setIsImportDialogOpen(false);
-    } catch { toast.error('Erro ao importar CSV'); }
+    } catch (error) { toast.error(error.message || 'Erro ao importar PDF'); }
     finally { setImportLoading(false); }
   };
 
@@ -161,15 +161,15 @@ export default function Expenses() {
         <div className="flex gap-2">
           <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline"><Upload className="h-4 w-4 mr-2" />Importar CSV</Button>
+              <Button variant="outline"><Upload className="h-4 w-4 mr-2" />Importar PDF</Button>
             </DialogTrigger>
             <DialogContent>
-              <DialogHeader><DialogTitle>Importar Extrato CSV</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>Importar Extrato PDF</DialogTitle></DialogHeader>
               <form onSubmit={handleImport} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Arquivo CSV</Label>
-                  <Input type="file" name="csvFile" accept=".csv" />
-                  <p className="text-xs text-muted-foreground">Colunas: Data;Descricao;ValorDolar;ValorReal</p>
+                  <Label>Arquivo PDF</Label>
+                  <Input type="file" name="pdfFile" accept="application/pdf,.pdf" />
+                  <p className="text-xs text-muted-foreground">Use um PDF de extrato com texto selecionável. Os gastos serão extraídos localmente.</p>
                 </div>
                 <DialogFooter>
                   <Button type="submit" disabled={importLoading}>{importLoading ? 'Importando...' : 'Importar'}</Button>
