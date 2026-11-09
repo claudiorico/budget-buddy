@@ -1,11 +1,8 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-// CRA does not infer PDF.js's worker automatically. Without this URL the
-// browser rejects every PDF with "No GlobalWorkerOptions.workerSrc specified".
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url,
-).toString();
+// Keep the worker at a stable public URL. This avoids hashed asset URLs that
+// can become stale when a Vercel deployment serves an older cached bundle.
+pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
 function stripDiacritics(str) {
   return str.normalize('NFD').replace(/[̀-ͯ]/g, '');
