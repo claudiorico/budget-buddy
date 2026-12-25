@@ -136,6 +136,33 @@ export async function decryptExpenses(dekBits, expenses) {
   return Promise.all(expenses.map(e => decryptExpense(dekBits, e)));
 }
 
+// --- Income (mesmo formato do Android: source_enc / value_brl_enc) ---
+
+export async function encryptIncomeFields(dekBits, { source, value_brl }) {
+  const [source_enc, value_brl_enc] = await Promise.all([
+    encryptField(dekBits, source),
+    encryptField(dekBits, String(value_brl)),
+  ]);
+  return { source_enc, value_brl_enc, encrypted: true };
+}
+
+export async function decryptIncome(dekBits, income) {
+  if (!income.encrypted) return income;
+  try {
+    const [source, value_brl_str] = await Promise.all([
+      decryptField(dekBits, income.source_enc),
+      decryptField(dekBits, income.value_brl_enc),
+    ]);
+    return { ...income, source, value_brl: parseFloat(value_brl_str) || 0 };
+  } catch {
+    return { ...income, source: '[Erro de decriptação]', value_brl: 0 };
+  }
+}
+
+export async function decryptIncomes(dekBits, incomes) {
+  return Promise.all(incomes.map(i => decryptIncome(dekBits, i)));
+}
+
 // --- BIP-39 Mnemonic (identical implementation to Android lib/crypto.ts) ---
 
 function bytesToBits(bytes) {

@@ -15,6 +15,7 @@ import { DonationDialog } from "./DonationDialog";
 import {
   Home,
   CreditCard,
+  TrendingUp,
   Target,
   User,
   Menu,
@@ -28,6 +29,7 @@ import {
 const NAV_ITEMS = [
   { path: "/dashboard",  label: "Início",     icon: Home },
   { path: "/expenses",   label: "Gastos",     icon: CreditCard },
+  { path: "/income",     label: "Receitas",   icon: TrendingUp },
   { path: "/goals",      label: "Metas",      icon: Target },
   { path: "/profile",    label: "Perfil",     icon: User },
 ];

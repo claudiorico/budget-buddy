@@ -8,6 +8,7 @@ import Landing from "./pages/Landing";
 import Privacy from "./pages/Privacy";
 import Dashboard from "./pages/Dashboard";
 import Expenses from "./pages/Expenses";
+import Income from "./pages/Income";
 import Categories from "./pages/Categories";
 import Goals from "./pages/Goals";
 import VaultSetup from "./pages/VaultSetup";
@@ -66,6 +67,7 @@ function AppRouter() {
       {/* Protected app routes */}
       <Route path="/dashboard" element={<VaultRoute><Dashboard /></VaultRoute>} />
       <Route path="/expenses" element={<VaultRoute><Expenses /></VaultRoute>} />
+      <Route path="/income" element={<VaultRoute><Income /></VaultRoute>} />
       <Route path="/categories" element={<VaultRoute><Categories /></VaultRoute>} />
       <Route path="/goals" element={<VaultRoute><Goals /></VaultRoute>} />
       <Route path="/profile" element={<VaultRoute><Profile /></VaultRoute>} />

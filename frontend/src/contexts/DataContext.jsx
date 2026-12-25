@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
 import { useVault } from './VaultContext';
-import { decryptExpenses, encryptExpenseFields } from '../lib/crypto';
+import { decryptExpenses, encryptExpenseFields, decryptIncomes, encryptIncomeFields } from '../lib/crypto';
+import { incomeFileName, stripIncomePlaintext } from '../lib/income';
 import * as drive from '../lib/drive';
 
 const DEFAULT_CATEGORIES = [
@@ -36,6 +37,7 @@ export function DataProvider({ children }) {
   const { dek, dekVersion, status } = useVault();
 
   const [expenses, setExpenses] = useState([]);
+  const [incomes, setIncomes] = useState([]);
   const [categories, setCategories] = useState([]);
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -46,6 +48,7 @@ export function DataProvider({ children }) {
   const fetchAll = useCallback(async (year) => {
     if (!dek || status !== 'unlocked') {
       setExpenses([]);
+      setIncomes([]);
       setCategories([]);
       setGoals([]);
       return;
@@ -54,8 +57,9 @@ export function DataProvider({ children }) {
     setLoading(true);
     try {
       const token = await getAccessToken();
-      const [rawExpenses, cats, gls] = await Promise.all([
+      const [rawExpenses, rawIncomes, cats, gls] = await Promise.all([
         drive.readFile(token, expenseFileName(year)),
+        drive.readFile(token, incomeFileName(year)),
         drive.readFile(token, 'categories.json'),
         drive.readFile(token, 'goals.json'),
       ]);
@@ -77,6 +81,12 @@ export function DataProvider({ children }) {
       } else {
         setExpenses([]);
       }
+
+      if (rawIncomes && rawIncomes.length > 0) {
+        setIncomes(await decryptIncomes(dek, rawIncomes));
+      } else {
+        setIncomes([]);
+      }
     } catch (e) {
       console.error('DataContext fetch error:', e);
     } finally {
@@ -86,7 +96,7 @@ export function DataProvider({ children }) {
 
   useEffect(() => {
     if (status === 'unlocked') fetchAll(selectedYear);
-    if (status === 'locked' || status === 'loading') setExpenses([]);
+    if (status === 'locked' || status === 'loading') { setExpenses([]); setIncomes([]); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, dekVersion, selectedYear]);
 
@@ -94,12 +104,12 @@ export function DataProvider({ children }) {
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
 
-  const persistExpenses = async (next, year) => {
+  const persistExpenses = useCallback(async (next, year) => {
     // Strip decrypted plaintext before uploading to Drive
     const safe = next.map(({ description, value_usd, value_brl, ...rest }) => rest);
     const token = await getAccessToken();
     await drive.writeFile(token, expenseFileName(year), safe);
-  };
+  }, [getAccessToken]);
 
   // ── CRUD: Expenses ──────────────────────────────────────────────────────────
 
@@ -130,7 +140,7 @@ export function DataProvider({ children }) {
         ({ description: _d, value_usd: _u, value_brl: _b, ...rest }) => rest,
       ));
     }
-  }, [expenses, selectedYear, getAccessToken, dek]);
+  }, [expenses, selectedYear, getAccessToken, dek, persistExpenses]);
 
   const updateExpense = useCallback(async (expense_id, fields) => {
     if (!dek) throw new Error('Vault locked');
@@ -146,7 +156,7 @@ export function DataProvider({ children }) {
     } : e);
     setExpenses(next);
     await persistExpenses(next, selectedYear);
-  }, [expenses, selectedYear, getAccessToken, dek]);
+  }, [expenses, selectedYear, dek, persistExpenses]);
 
   const updateExpenseCat = useCallback(async (expense_id, category_id) => {
     const next = expenses.map(e =>
@@ -154,13 +164,64 @@ export function DataProvider({ children }) {
     );
     setExpenses(next);
     await persistExpenses(next, selectedYear);
-  }, [expenses, selectedYear, getAccessToken]);
+  }, [expenses, selectedYear, persistExpenses]);
 
   const deleteExpense = useCallback(async (expense_id) => {
     const next = expenses.filter(e => e.expense_id !== expense_id);
     setExpenses(next);
     await persistExpenses(next, selectedYear);
-  }, [expenses, selectedYear, getAccessToken]);
+  }, [expenses, selectedYear, persistExpenses]);
+
+  // ── CRUD: Incomes (receitas, mesmo incomes_<ano>.json do Android) ───────────
+
+  const persistIncomes = useCallback(async (next, year) => {
+    const token = await getAccessToken();
+    await drive.writeFile(token, incomeFileName(year), stripIncomePlaintext(next));
+  }, [getAccessToken]);
+
+  const addIncome = useCallback(async (fields) => {
+    if (!dek) throw new Error('Vault locked');
+    const encFields = await encryptIncomeFields(dek, fields);
+    const income = {
+      income_id: crypto.randomUUID(),
+      date: fields.date,
+      ...encFields,
+      source: fields.source,
+      value_brl: fields.value_brl,
+      created_at: new Date().toISOString(),
+    };
+
+    const year = fields.date.slice(0, 4);
+    if (year === selectedYear) {
+      const next = [...incomes, income];
+      setIncomes(next);
+      await persistIncomes(next, year);
+    } else {
+      const token = await getAccessToken();
+      const raw = (await drive.readFile(token, incomeFileName(year))) ?? [];
+      await drive.writeFile(token, incomeFileName(year), stripIncomePlaintext([...raw, income]));
+    }
+  }, [incomes, selectedYear, getAccessToken, dek, persistIncomes]);
+
+  const updateIncome = useCallback(async (income_id, fields) => {
+    if (!dek) throw new Error('Vault locked');
+    const encFields = await encryptIncomeFields(dek, fields);
+    const next = incomes.map(i => i.income_id === income_id ? {
+      ...i,
+      date: fields.date,
+      ...encFields,
+      source: fields.source,
+      value_brl: fields.value_brl,
+    } : i);
+    setIncomes(next);
+    await persistIncomes(next, selectedYear);
+  }, [incomes, selectedYear, dek, persistIncomes]);
+
+  const deleteIncome = useCallback(async (income_id) => {
+    const next = incomes.filter(i => i.income_id !== income_id);
+    setIncomes(next);
+    await persistIncomes(next, selectedYear);
+  }, [incomes, selectedYear, persistIncomes]);
 
   // ── CRUD: Categories ────────────────────────────────────────────────────────
 
@@ -198,10 +259,11 @@ export function DataProvider({ children }) {
 
   return (
     <DataContext.Provider value={{
-      expenses, categories, goals, loading,
+      expenses, incomes, categories, goals, loading,
       selectedYear, setSelectedYear,
       refresh,
       addExpense, updateExpense, updateExpenseCat, deleteExpense,
+      addIncome, updateIncome, deleteIncome,
       addCategory, deleteCategory,
       addGoal, deleteGoal,
     }}>
