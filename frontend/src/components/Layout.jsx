@@ -16,6 +16,7 @@ import {
   Home,
   CreditCard,
   TrendingUp,
+  Tags,
   Target,
   User,
   Menu,
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { path: "/dashboard",  label: "Início",     icon: Home },
   { path: "/expenses",   label: "Gastos",     icon: CreditCard },
   { path: "/income",     label: "Receitas",   icon: TrendingUp },
+  { path: "/categories", label: "Categorias", icon: Tags },
   { path: "/goals",      label: "Metas",      icon: Target },
   { path: "/profile",    label: "Perfil",     icon: User },
 ];

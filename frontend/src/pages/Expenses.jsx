@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { toast } from "sonner";
 import { useData } from "../contexts/DataContext";
 import { parsePDFFile } from "../lib/pdfParser";
+import { buildCategoryIndex, suggestCategoryId } from "../lib/categorize";
 import { Plus, Upload, MoreVertical, Pencil, Trash2, Search, X } from "lucide-react";
 
 const months = [
@@ -111,11 +112,18 @@ export default function Expenses() {
     setImportLoading(true);
     try {
       const { rows, skipped, errors } = await parsePDFFile(file);
+      // Aprende do histórico: linha com descrição parecida com a de um gasto
+      // já categorizado herda a categoria; descrição nova entra sem categoria.
+      const categoryIndex = buildCategoryIndex(expenses);
+      const categorizedRows = rows.map((row) => ({
+        date: row.date, description: row.description, value_usd: row.value_usd, value_brl: row.value_brl,
+        category_id: suggestCategoryId(row.description, categoryIndex),
+      }));
+      const categorized = categorizedRows.filter((row) => row.category_id).length;
       // One batch = one Drive write per year, with duplicate rows skipped.
-      const { imported, duplicates } = await addExpensesBatch(
-        rows.map((row) => ({ date: row.date, description: row.description, value_usd: row.value_usd, value_brl: row.value_brl, category_id: null })),
-      );
+      const { imported, duplicates } = await addExpensesBatch(categorizedRows);
       toast.success(`${imported} gastos importados!`);
+      if (categorized > 0) toast.info(`${categorized} categorizados pelo histórico`);
       if (duplicates > 0) toast.info(`${duplicates} já existiam e foram pulados`);
       if (skipped > 0) toast.info(`${skipped} linhas ignoradas`);
       if (errors.length > 0) toast.warning(`${errors.length} erros encontrados`);
