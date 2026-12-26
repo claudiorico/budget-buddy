@@ -26,7 +26,7 @@ const years = Array.from({ length: 5 }, (_, i) => (currentYear - i).toString());
 export default function Expenses() {
   const {
     expenses, categories, loading,
-    addExpense, updateExpense, updateExpenseCat, deleteExpense,
+    addExpense, addExpensesBatch, updateExpense, updateExpenseCat, deleteExpense,
     selectedYear, setSelectedYear,
   } = useData();
 
@@ -111,14 +111,12 @@ export default function Expenses() {
     setImportLoading(true);
     try {
       const { rows, skipped, errors } = await parsePDFFile(file);
-      let imported = 0;
-      for (const row of rows) {
-        try {
-          await addExpense({ date: row.date, description: row.description, value_usd: row.value_usd, value_brl: row.value_brl, category_id: null });
-          imported++;
-        } catch { /* continue */ }
-      }
+      // One batch = one Drive write per year, with duplicate rows skipped.
+      const { imported, duplicates } = await addExpensesBatch(
+        rows.map((row) => ({ date: row.date, description: row.description, value_usd: row.value_usd, value_brl: row.value_brl, category_id: null })),
+      );
       toast.success(`${imported} gastos importados!`);
+      if (duplicates > 0) toast.info(`${duplicates} já existiam e foram pulados`);
       if (skipped > 0) toast.info(`${skipped} linhas ignoradas`);
       if (errors.length > 0) toast.warning(`${errors.length} erros encontrados`);
       setIsImportDialogOpen(false);

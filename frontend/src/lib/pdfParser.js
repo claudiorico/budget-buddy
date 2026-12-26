@@ -115,7 +115,17 @@ function cleanDescription(value) {
  */
 export async function parsePDFFile(file) {
   const data = new Uint8Array(await file.arrayBuffer());
-  const document = await pdfjsLib.getDocument({ data, disableWorker: true }).promise;
+  // No disableWorker: pdfjs-dist v6 ignores that option and always uses the
+  // worker above. The timeout guarantees the import never hangs forever on
+  // "Importando..." — it fails with a message the user can act on instead.
+  const loadingTask = pdfjsLib.getDocument({ data });
+  const document = await Promise.race([
+    loadingTask.promise,
+    new Promise((_, reject) => setTimeout(
+      () => reject(new Error('A leitura do PDF demorou demais e foi interrompida. Tente de novo; se repetir, o PDF pode estar protegido por senha.')),
+      45000,
+    )),
+  ]);
   const lines = [];
 
   for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {

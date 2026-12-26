@@ -142,6 +142,65 @@ export function DataProvider({ children }) {
     }
   }, [expenses, selectedYear, getAccessToken, dek, persistExpenses]);
 
+  // Batch insert for PDF import: encrypts every row, then writes each year's
+  // file to Drive ONCE. Calling addExpense in a loop instead re-uploads the
+  // whole file per row (looks hung on "Importando...") and, because each call
+  // closes over the same `expenses` state, every write overwrites the previous
+  // row — only the last one survives. Rows already present (same date,
+  // description and value) are skipped, so re-importing a statement is safe.
+  const addExpensesBatch = useCallback(async (rows) => {
+    if (!dek) throw new Error('Vault locked');
+    const keyOf = (r) => `${r.date}|${(r.description || '').trim().toLowerCase()}|${Number(r.value_brl || 0).toFixed(2)}|${Number(r.value_usd || 0).toFixed(2)}`;
+    const seen = new Set(expenses.map(keyOf));
+    let duplicates = 0;
+    const fresh = [];
+    for (const row of rows) {
+      const key = keyOf(row);
+      if (seen.has(key)) { duplicates += 1; continue; }
+      seen.add(key);
+      fresh.push(row);
+    }
+
+    const byYear = new Map();
+    for (const row of fresh) {
+      const year = row.date.slice(0, 4);
+      if (!byYear.has(year)) byYear.set(year, []);
+      byYear.get(year).push(row);
+    }
+
+    let imported = 0;
+    for (const [year, yearRows] of byYear) {
+      const newExpenses = [];
+      for (const fields of yearRows) {
+        const encFields = await encryptExpenseFields(dek, fields);
+        newExpenses.push({
+          expense_id: crypto.randomUUID(),
+          date: fields.date,
+          category_id: fields.category_id ?? null,
+          ...encFields,
+          description: fields.description,
+          value_usd: fields.value_usd,
+          value_brl: fields.value_brl,
+          created_at: new Date().toISOString(),
+        });
+      }
+      if (year === selectedYear) {
+        const next = [...expenses, ...newExpenses];
+        setExpenses(next);
+        await persistExpenses(next, year);
+      } else {
+        const token = await getAccessToken();
+        const raw = (await drive.readFile(token, expenseFileName(year))) ?? [];
+        const safe = [...raw, ...newExpenses].map(
+          ({ description: _d, value_usd: _u, value_brl: _b, ...rest }) => rest,
+        );
+        await drive.writeFile(token, expenseFileName(year), safe);
+      }
+      imported += newExpenses.length;
+    }
+    return { imported, duplicates };
+  }, [expenses, selectedYear, getAccessToken, dek, persistExpenses]);
+
   const updateExpense = useCallback(async (expense_id, fields) => {
     if (!dek) throw new Error('Vault locked');
     const encFields = await encryptExpenseFields(dek, fields);
@@ -262,7 +321,7 @@ export function DataProvider({ children }) {
       expenses, incomes, categories, goals, loading,
       selectedYear, setSelectedYear,
       refresh,
-      addExpense, updateExpense, updateExpenseCat, deleteExpense,
+      addExpense, addExpensesBatch, updateExpense, updateExpenseCat, deleteExpense,
       addIncome, updateIncome, deleteIncome,
       addCategory, deleteCategory,
       addGoal, deleteGoal,
