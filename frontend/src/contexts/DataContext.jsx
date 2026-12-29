@@ -151,27 +151,38 @@ export function DataProvider({ children }) {
   const addExpensesBatch = useCallback(async (rows) => {
     if (!dek) throw new Error('Vault locked');
     const keyOf = (r) => `${r.date}|${(r.description || '').trim().toLowerCase()}|${Number(r.value_brl || 0).toFixed(2)}|${Number(r.value_usd || 0).toFixed(2)}`;
-    const seen = new Set(expenses.map(keyOf));
-    let duplicates = 0;
-    const fresh = [];
-    for (const row of rows) {
-      const key = keyOf(row);
-      if (seen.has(key)) { duplicates += 1; continue; }
-      seen.add(key);
-      fresh.push(row);
-    }
 
     const byYear = new Map();
-    for (const row of fresh) {
+    for (const row of rows) {
       const year = row.date.slice(0, 4);
       if (!byYear.has(year)) byYear.set(year, []);
       byYear.get(year).push(row);
     }
 
     let imported = 0;
+    let duplicates = 0;
     for (const [year, yearRows] of byYear) {
+      // Dedup against what already exists in that year: in-memory state for
+      // the selected year, the year's Drive file (decrypted) for others —
+      // so re-importing a statement from another year also imports 0.
+      let existing = expenses;
+      let rawOtherYear = null;
+      if (year !== selectedYear) {
+        const token = await getAccessToken();
+        rawOtherYear = (await drive.readFile(token, expenseFileName(year))) ?? [];
+        existing = rawOtherYear.length > 0 ? await decryptExpenses(dek, rawOtherYear) : [];
+      }
+      const seen = new Set(existing.map(keyOf));
+      const fresh = [];
+      for (const row of yearRows) {
+        const key = keyOf(row);
+        if (seen.has(key)) { duplicates += 1; continue; }
+        seen.add(key);
+        fresh.push(row);
+      }
+
       const newExpenses = [];
-      for (const fields of yearRows) {
+      for (const fields of fresh) {
         const encFields = await encryptExpenseFields(dek, fields);
         newExpenses.push({
           expense_id: crypto.randomUUID(),
@@ -184,14 +195,13 @@ export function DataProvider({ children }) {
           created_at: new Date().toISOString(),
         });
       }
-      if (year === selectedYear) {
+      if (year === selectedYear && newExpenses.length > 0) {
         const next = [...expenses, ...newExpenses];
         setExpenses(next);
         await persistExpenses(next, year);
-      } else {
+      } else if (year !== selectedYear && newExpenses.length > 0) {
         const token = await getAccessToken();
-        const raw = (await drive.readFile(token, expenseFileName(year))) ?? [];
-        const safe = [...raw, ...newExpenses].map(
+        const safe = [...rawOtherYear, ...newExpenses].map(
           ({ description: _d, value_usd: _u, value_brl: _b, ...rest }) => rest,
         );
         await drive.writeFile(token, expenseFileName(year), safe);
@@ -262,6 +272,65 @@ export function DataProvider({ children }) {
     }
   }, [incomes, selectedYear, getAccessToken, dek, persistIncomes]);
 
+  // Batch insert for statement (extrato CSV) import: same pattern as
+  // addExpensesBatch — encrypts every row, writes each year's file ONCE,
+  // skips rows already present (same date, source and value), including
+  // years other than the selected one. Re-importing is safe.
+  const addIncomesBatch = useCallback(async (rows) => {
+    if (!dek) throw new Error('Vault locked');
+    const keyOf = (r) => `${r.date}|${(r.source || '').trim().toLowerCase()}|${Number(r.value_brl || 0).toFixed(2)}`;
+
+    const byYear = new Map();
+    for (const row of rows) {
+      const year = row.date.slice(0, 4);
+      if (!byYear.has(year)) byYear.set(year, []);
+      byYear.get(year).push(row);
+    }
+
+    let imported = 0;
+    let duplicates = 0;
+    for (const [year, yearRows] of byYear) {
+      let existing = incomes;
+      let rawOtherYear = null;
+      if (year !== selectedYear) {
+        const token = await getAccessToken();
+        rawOtherYear = (await drive.readFile(token, incomeFileName(year))) ?? [];
+        existing = rawOtherYear.length > 0 ? await decryptIncomes(dek, rawOtherYear) : [];
+      }
+      const seen = new Set(existing.map(keyOf));
+      const fresh = [];
+      for (const row of yearRows) {
+        const key = keyOf(row);
+        if (seen.has(key)) { duplicates += 1; continue; }
+        seen.add(key);
+        fresh.push(row);
+      }
+
+      const newIncomes = [];
+      for (const fields of fresh) {
+        const encFields = await encryptIncomeFields(dek, fields);
+        newIncomes.push({
+          income_id: crypto.randomUUID(),
+          date: fields.date,
+          ...encFields,
+          source: fields.source,
+          value_brl: fields.value_brl,
+          created_at: new Date().toISOString(),
+        });
+      }
+      if (year === selectedYear && newIncomes.length > 0) {
+        const next = [...incomes, ...newIncomes];
+        setIncomes(next);
+        await persistIncomes(next, year);
+      } else if (year !== selectedYear && newIncomes.length > 0) {
+        const token = await getAccessToken();
+        await drive.writeFile(token, incomeFileName(year), stripIncomePlaintext([...rawOtherYear, ...newIncomes]));
+      }
+      imported += newIncomes.length;
+    }
+    return { imported, duplicates };
+  }, [incomes, selectedYear, getAccessToken, dek, persistIncomes]);
+
   const updateIncome = useCallback(async (income_id, fields) => {
     if (!dek) throw new Error('Vault locked');
     const encFields = await encryptIncomeFields(dek, fields);
@@ -322,7 +391,7 @@ export function DataProvider({ children }) {
       selectedYear, setSelectedYear,
       refresh,
       addExpense, addExpensesBatch, updateExpense, updateExpenseCat, deleteExpense,
-      addIncome, updateIncome, deleteIncome,
+      addIncome, addIncomesBatch, updateIncome, deleteIncome,
       addCategory, deleteCategory,
       addGoal, deleteGoal,
     }}>

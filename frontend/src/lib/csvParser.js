@@ -1,4 +1,4 @@
-function splitCSVLine(line, delimiter) {
+export function splitCSVLine(line, delimiter) {
   const result = [];
   let current = '';
   let inQuotes = false;
@@ -11,11 +11,11 @@ function splitCSVLine(line, delimiter) {
   return result;
 }
 
-function stripDiacritics(str) {
+export function stripDiacritics(str) {
   return str.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-function parseBrazilianNumber(val) {
+export function parseBrazilianNumber(val) {
   val = String(val).trim().replace('R$', '').replace('$', '').trim();
   if (!val || val === '-') return 0;
   const negative = val.startsWith('-');
@@ -29,7 +29,7 @@ function parseBrazilianNumber(val) {
   return negative ? -num : num;
 }
 
-function parseDate(str) {
+export function parseDate(str) {
   str = str.trim();
   const formats = [
     { re: /^(\d{2})\/(\d{2})\/(\d{4})$/, y: 2, m: 1, d: 0 },  // DD/MM/YYYY

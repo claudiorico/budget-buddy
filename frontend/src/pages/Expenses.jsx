@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { toast } from "sonner";
 import { useData } from "../contexts/DataContext";
 import { parsePDFFile } from "../lib/pdfParser";
+import { parseStatementCSVFile, planStatementImport } from "../lib/statementCsv";
 import { buildCategoryIndex, suggestCategoryId } from "../lib/categorize";
 import { Plus, Upload, MoreVertical, Pencil, Trash2, Search, X } from "lucide-react";
 
@@ -26,14 +27,15 @@ const years = Array.from({ length: 5 }, (_, i) => (currentYear - i).toString());
 
 export default function Expenses() {
   const {
-    expenses, categories, loading,
-    addExpense, addExpensesBatch, updateExpense, updateExpenseCat, deleteExpense,
+    expenses, incomes, categories, loading,
+    addExpense, addExpensesBatch, addIncomesBatch, updateExpense, updateExpenseCat, deleteExpense,
     selectedYear, setSelectedYear,
   } = useData();
 
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [isStatementDialogOpen, setIsStatementDialogOpen] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [expenseToDelete, setExpenseToDelete] = useState(null);
@@ -132,6 +134,43 @@ export default function Expenses() {
     finally { setImportLoading(false); }
   };
 
+  // Extrato de conta corrente (CSV Santander): entradas viram Receitas,
+  // saídas viram Gastos categorizados pelo histórico. Pagamento de fatura
+  // do cartão e transferência para o próprio titular são ignorados (e
+  // contados no resumo) para não duplicar o import da fatura em PDF nem
+  // inflar receita/gasto com dinheiro mudando de conta.
+  const handleImportStatement = async (e) => {
+    e.preventDefault();
+    const file = e.target.elements.csvFile.files[0];
+    if (!file) return;
+    setImportLoading(true);
+    try {
+      const { incomes: statementIncomes, expenses: statementExpenses, ignored, errors } =
+        await parseStatementCSVFile(file);
+      const categoryIndex = buildCategoryIndex(expenses);
+      const categorizedExpenses = statementExpenses.map((row) => ({
+        ...row,
+        category_id: suggestCategoryId(row.description, categoryIndex),
+      }));
+      const categorized = categorizedExpenses.filter((row) => row.category_id).length;
+      const plan = planStatementImport(
+        { incomes: statementIncomes, expenses: categorizedExpenses }, expenses, incomes,
+      );
+      const expensesResult = await addExpensesBatch(plan.newExpenses);
+      const incomesResult = await addIncomesBatch(plan.newIncomes);
+      const duplicates = plan.duplicates + expensesResult.duplicates + incomesResult.duplicates;
+      toast.success(`${incomesResult.imported} receitas e ${expensesResult.imported} gastos importados!`);
+      if (categorized > 0) toast.info(`${categorized} gastos categorizados pelo histórico`);
+      if (duplicates > 0) toast.info(`${duplicates} já existiam e foram pulados`);
+      if (ignored.cardBill > 0) toast.info(`${ignored.cardBill} pagamento(s) de fatura do cartão ignorado(s)`);
+      if (ignored.ownTransfer > 0) toast.info(`${ignored.ownTransfer} transferência(s) para você mesmo ignorada(s)`);
+      if (ignored.zeroValue > 0) toast.info(`${ignored.zeroValue} lançamento(s) de valor zero ignorado(s)`);
+      if (errors.length > 0) toast.warning(`${errors.length} linhas com erro foram puladas`);
+      setIsStatementDialogOpen(false);
+    } catch (error) { toast.error(error.message || 'Erro ao importar extrato CSV'); }
+    finally { setImportLoading(false); }
+  };
+
   const openEditDialog = (expense) => {
     setSelectedExpense(expense);
     setFormData({
@@ -176,6 +215,28 @@ export default function Expenses() {
                   <Label>Arquivo PDF</Label>
                   <Input type="file" name="pdfFile" accept="application/pdf,.pdf" />
                   <p className="text-xs text-muted-foreground">Use um PDF de extrato com texto selecionável. Os gastos serão extraídos localmente.</p>
+                </div>
+                <DialogFooter>
+                  <Button type="submit" disabled={importLoading}>{importLoading ? 'Importando...' : 'Importar'}</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={isStatementDialogOpen} onOpenChange={setIsStatementDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline"><Upload className="h-4 w-4 mr-2" />Importar extrato CSV</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Importar Extrato CSV (Santander)</DialogTitle></DialogHeader>
+              <form onSubmit={handleImportStatement} className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Arquivo CSV do extrato</Label>
+                  <Input type="file" name="csvFile" accept=".csv,text/csv" />
+                  <p className="text-xs text-muted-foreground">
+                    Entradas viram Receitas e saídas viram Gastos. O pagamento da fatura do cartão
+                    é ignorado (os gastos do cartão entram pelo PDF da fatura) e transferências
+                    para você mesmo também. Reimportar o mesmo extrato não duplica.
+                  </p>
                 </div>
                 <DialogFooter>
                   <Button type="submit" disabled={importLoading}>{importLoading ? 'Importando...' : 'Importar'}</Button>
