@@ -9,7 +9,8 @@ import {
   computeSummary, computeMonthlyChart, computeCategoryChart,
   computeGoalsProgress, computeRecurring,
 } from "../lib/aggregations";
-import { CreditCard, TrendingUp, Calendar, RefreshCw, Wallet } from "lucide-react";
+import { CreditCard, TrendingUp, Calendar, RefreshCw, Wallet, Info } from "lucide-react";
+import { Button } from "../components/ui/button";
 import { sumIncomes } from "../lib/income";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
 
@@ -21,7 +22,9 @@ export default function Dashboard() {
   const { expenses, incomes, categories, goals, loading, selectedYear, setSelectedYear } = useData();
 
   const now = new Date();
-  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  // Mês dos cartões mensais: o mês atual, mas no ano selecionado — vendo
+  // 2026 em janeiro de 2027, "Gasto Mensal" é jan/2026, não jan/2027.
+  const currentMonth = `${selectedYear}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   const summary       = useMemo(() => computeSummary(expenses, currentMonth, selectedYear, categories), [expenses, currentMonth, selectedYear, categories]);
   const monthlyChart  = useMemo(() => computeMonthlyChart(expenses, selectedYear), [expenses, selectedYear]);
@@ -30,6 +33,10 @@ export default function Dashboard() {
   const recurring     = useMemo(() => computeRecurring(expenses, categories), [expenses, categories]);
   const incomeMonthly = useMemo(() => sumIncomes(incomes, { month: currentMonth }), [incomes, currentMonth]);
   const incomeYearly  = useMemo(() => sumIncomes(incomes, { year: selectedYear }), [incomes, selectedYear]);
+  // Ano selecionado sem nenhum lançamento (ex.: virada de ano): avisa em
+  // vez de mostrar tudo zerado e parecer que os dados sumiram.
+  const selectedYearEmpty = (summary?.yearly?.count || 0) === 0 && incomeYearly === 0;
+  const previousYear = (Number(selectedYear) - 1).toString();
   const balanceMonthly = incomeMonthly - (summary?.monthly?.total_brl || 0);
   const balanceYearly  = incomeYearly - (summary?.yearly?.total_brl || 0);
 
@@ -58,6 +65,18 @@ export default function Dashboard() {
 
   return (
     <div data-testid="dashboard-page" className="space-y-6 animate-fade-in">
+      {selectedYearEmpty && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
+          <Info className="h-4 w-4 flex-shrink-0" />
+          <span>
+            Nenhum lançamento em {selectedYear} ainda — seus dados de outros anos
+            continuam guardados, é só trocar o ano.
+          </span>
+          <Button variant="outline" size="sm" onClick={() => setSelectedYear(previousYear)}>
+            Ver {previousYear}
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
         <Card className="hover:shadow-lg transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between pb-2">

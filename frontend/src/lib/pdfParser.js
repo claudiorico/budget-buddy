@@ -1,4 +1,5 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { findStatementReferenceDate, resolveStatementDate } from './statementDates';
 
 // Keep the worker at a stable public URL. This avoids hashed asset URLs that
 // can become stale when a Vercel deployment serves an older cached bundle.
@@ -23,26 +24,6 @@ function parseBrazilianNumber(value) {
   }
 
   return Number.parseFloat(normalized) || 0;
-}
-
-function parseDate(value, defaultYear) {
-  const match = value.match(/^(\d{2})[\/.\-](\d{2})(?:[\/.\-](\d{2,4}))?$/);
-  if (!match) return null;
-
-  const day = Number(match[1]);
-  const month = Number(match[2]);
-  const yearPart = match[3];
-  const year = yearPart
-    ? (yearPart.length === 2 ? 2000 + Number(yearPart) : Number(yearPart))
-    : defaultYear;
-  const date = new Date(year, month - 1, day);
-
-  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
-  return date;
-}
-
-function toIsoDate(date) {
-  return date.toISOString().split('T')[0];
 }
 
 function groupTextItems(items, pageWidth) {
@@ -79,12 +60,6 @@ function groupTextItems(items, pageWidth) {
   }
 
   return lines;
-}
-
-function findStatementYear(text) {
-  const years = [...text.matchAll(/(?:19|20)\d{2}/g)].map((match) => Number(match[0]));
-  const currentYear = new Date().getFullYear();
-  return years.find((year) => year >= 2000 && year <= currentYear + 1) || currentYear;
 }
 
 function looksLikeNonExpense(line) {
@@ -140,7 +115,10 @@ export async function parsePDFFile(file) {
     throw new Error('Este PDF não contém texto selecionável. Use um PDF de extrato gerado pelo banco; PDFs escaneados ainda não são suportados.');
   }
 
-  const defaultYear = findStatementYear(fullText);
+  // Referência para datar as compras dd/mm: o vencimento da fatura.
+  // (Antes era o primeiro ano do PDF — fatura de dezembro vencendo em
+  // janeiro datava todas as compras no ano seguinte.)
+  const referenceDate = findStatementReferenceDate(fullText);
   const rows = [];
   const errors = [];
   let skipped = 0;
@@ -157,7 +135,7 @@ export async function parsePDFFile(file) {
     const dateMatch = line.match(/\b\d{2}[\/.\-]\d{2}(?:[\/.\-]\d{2,4})?\b/);
     if (!dateMatch || looksLikeNonExpense(line)) return;
 
-    const date = parseDate(dateMatch[0], defaultYear);
+    const date = resolveStatementDate(dateMatch[0], referenceDate);
     const amountMatches = [...line.matchAll(/(?:R\$|US\$|USD|BRL)?\s*[-(]?\s*\d{1,3}(?:\.\d{3})*(?:,\d{2})\s*\)?|(?:R\$|US\$|USD|BRL)?\s*[-(]?\s*\d+(?:\.\d{2})\s*\)?/gi)];
     const amountMatch = amountMatches.at(-1);
 
@@ -178,7 +156,7 @@ export async function parsePDFFile(file) {
       return;
     }
 
-    rows.push({ date: toIsoDate(date), description, value_usd: 0, value_brl: value });
+    rows.push({ date, description, value_usd: 0, value_brl: value });
   });
 
   return { rows, skipped, errors, pages: document.numPages };
